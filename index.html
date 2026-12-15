@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Pizza Mario</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script id="map-lib" async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --red:#E53935;--red-d:#B71C1C;--ok:#18B981;--cream:#FFF4E6;
+  --bg:#FFFBF5;--surf:#FFFFFF;--elev:#FFFFFF;--ink:#111318;--mute:#6B7280;--line:#0000001a;
+  --shadow:0 6px 20px rgba(0,0,0,.12);--grad:linear-gradient(135deg,#B71C1C,#E53935);
+  --h:Manrope,Inter,system-ui,sans-serif;--b:Inter,system-ui,sans-serif;
+}
+body[data-role=admin],body[data-role=courier]{
+  --bg:#111318;--surf:#1C2028;--elev:#272D36;--ink:#FFFFFF;--mute:#9AA3AF;--line:#ffffff1a;--shadow:none}
+*{box-sizing:border-box;margin:0;padding:0;font-family:var(--b);-webkit-tap-highlight-color:transparent}
+.leaflet-container{font-family:Arial,system-ui,sans-serif;background:#e5e3df}
+.leaflet-popup-content{color:#111318;font-size:13px}
+.dot{position:relative;width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0006}
+.dot span{position:absolute;left:50%;top:20px;transform:translateX(-50%);white-space:nowrap;background:#111318cc;color:#fff;font:700 11px/1 Arial,sans-serif;padding:3px 6px;border-radius:8px}
+.gpin{position:relative;width:30px;height:30px;background:#EA4335;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 3px 8px #0006}
+.gpin::after{content:"";position:absolute;left:8px;top:8px;width:8px;height:8px;border-radius:50%;background:#fff}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-size:15px;font-weight:400;line-height:1.4;padding-bottom:150px}
+h1,h2,h3,b,.sign,.sp-brand{font-family:var(--h)}
+b{font-weight:700}
+h2{font-size:24px;font-weight:700;padding:12px 0}
+small{font-size:13px;color:var(--mute)}
+a{color:var(--red)}
+.hide{display:none}
+.page{padding:18px}#app{padding-bottom:170px}
+button{border:0;background:none;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-select:none;
+  transition:transform .15s ease,filter .15s,background .15s}
+button:active,a.add:active{transform:scale(.97)}
+button:hover{filter:brightness(1.05)}
+section:not(.hide){animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pop{animation:pulse .2s ease-out}
+@keyframes pulse{50%{transform:scale(1.06)}}
+#snow-canvas,.ice-spark{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Hero / logotip */
+.hero{margin:-18px -18px 0;padding:18px;background:var(--grad);color:#fff;border-radius:0 0 24px 24px;box-shadow:0 10px 28px #b71c1c40}
+.sign{font-size:28px;font-weight:800;text-align:center}
+.sign span{display:inline-block;border:3px solid #fff;border-radius:6px;padding:0 6px;font-size:22px;vertical-align:3px;margin-right:4px}
+
+/* Kategoriyalar */
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:14px 18px;position:sticky;top:0;z-index:2;background:var(--bg)}
+.tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:14px;background:var(--surf);border:1px solid var(--line);
+  font-weight:600;white-space:nowrap;color:var(--ink)}
+.tabs button.on{background:var(--red);color:#fff;border-color:var(--red)}
+
+/* Kartalar */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card,.box,.lock,.pcard{background:var(--surf);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.card{padding:12px;display:flex;flex-direction:column;gap:6px}
+.card b{font-size:15px}
+.food{width:100%;height:120px;object-fit:contain;background:#fff;border-radius:14px}
+.box{padding:14px 16px;margin-bottom:12px;display:flex;justify-content:space-between;gap:10px}
+.box.col,.col{display:block}.col p{margin:8px 0}
+.box small,.card small{color:var(--mute)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}.row2 .box{margin:0}
+.big{font-size:20px;display:block;margin:6px 0}
+.row-item{display:flex;gap:10px;align-items:center}.row-item .food{width:60px;height:60px}
+.lock{padding:12px;margin:8px 0;color:var(--mute);background:var(--elev)}
+.stat{color:var(--mute)}
+
+/* Taom oynasi */
+.card .tap{cursor:pointer;display:flex;flex-direction:column;gap:6px}
+#fsheet-bg{position:fixed;inset:0;z-index:100;background:#0008;display:flex;align-items:flex-end;animation:fade .2s ease-out}
+.fsheet{position:relative;width:100%;max-height:88vh;overflow-y:auto;background:var(--bg);color:var(--ink);
+  border-radius:24px 24px 0 0;padding:18px 18px 28px;box-shadow:0 -10px 30px #0004}
+.fsheet .food{height:210px;margin-bottom:10px}
+.fsheet h3{font-family:var(--h);font-size:22px;font-weight:800;margin-bottom:2px}
+.fsheet h4{font-family:var(--h);font-size:15px;margin:16px 0 8px;color:var(--mute)}
+.fclose{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;background:#fff;
+  border:1px solid var(--line);font-size:20px;display:grid;place-items:center;color:#111318;z-index:1}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:8px;
+  background:var(--surf);border:1px solid var(--line);border-radius:14px}
+.vrow.in{border-color:var(--red)}
+.vrow .vn{font-weight:600}
+.vrow .vp{color:var(--red);font-weight:700;display:block;margin-top:2px}
+.vrow .qty,.vrow .add{min-width:116px}
+
+/* Tugmalar */
+.add,.qty{min-height:44px;padding:0 12px;border-radius:12px;background:#E5393524;color:var(--red);font-weight:600;
+  display:flex;justify-content:space-around;align-items:center;border:1px solid #E5393533}
+.qty button{font-size:22px;width:44px;height:44px;color:var(--red)}
+a.add{display:flex;justify-content:center;text-decoration:none;margin-top:8px}
+.add.wide{width:100%}.add:disabled{opacity:.55}
+.cart{position:fixed;bottom:86px;left:18px;right:18px;z-index:3;min-height:52px;padding:14px;border-radius:14px;
+  background:var(--grad);color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 20px #b71c1c40}
+.cart.static{position:static;width:100%;margin:8px 0}
+.nav{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;z-index:3;
+  background:var(--surf);border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px #00000030}
+.nav button{min-width:44px;min-height:44px;padding:0 14px;border-radius:18px;font-size:22px}
+.nav.tight button{padding:0 9px}
+.nav button.on{background:var(--red);color:#fff}
+
+/* Formalar */
+input,select,textarea{width:100%;min-height:48px;padding:12px 14px;margin-bottom:10px;font-size:16px;color:var(--ink);
+  background:var(--elev);border:1px solid var(--line);border-radius:12px;outline:0}
+textarea{resize:none}
+input:focus,select:focus,textarea:focus{border-color:var(--red);box-shadow:0 0 0 3px #E5393533}
+input::placeholder,textarea::placeholder{color:var(--mute)}
+option{color:#000}
+.card select{padding:8px;margin:0;font-size:14px;min-height:40px}
+
+/* Xaritalar */
+.pick,.dmap,.map{border-radius:14px;overflow:hidden;position:relative;z-index:0;isolation:isolate;margin:8px 0}
+.pick{height:260px}.map{width:100%;height:180px;border:0}
+.dmap{height:420px}.bigmap{height:62vh}.dmap.tmapbox{height:48vh;min-height:300px}
+.vm{position:relative;width:46px;height:46px}
+.vm i{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid var(--red);
+  font-style:normal;font-size:24px;box-shadow:0 4px 12px #0004}
+.vm span{position:absolute;left:50%;top:50px;transform:translateX(-50%);white-space:nowrap;background:var(--red);color:#fff;
+  font:700 11px/1 Arial,sans-serif;padding:4px 8px;border-radius:10px}
+.vm.home i{border-color:var(--ok)}.vm.home span{background:var(--ok)}
+.vm.veh i{border-color:#2a7bff;font-size:26px}.vm.veh span{background:#2a7bff}
+
+/* Bildirishnoma */
+#toasts{position:fixed;top:8px;left:10px;right:10px;z-index:50;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;position:relative;background:var(--ok);color:#fff;border-radius:16px;padding:12px 44px 12px 14px;
+  box-shadow:0 8px 24px #0006;animation:fade .2s ease-out}
+.toast.take{background:#2a7bff}.toast a{color:#fff}
+.toast button{position:absolute;top:6px;right:6px;font-size:18px;width:44px;height:44px}
+
+/* Splash va "qabul qilindi" */
+#splash{position:fixed;inset:0;z-index:200;background:#fff;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:8px;transition:opacity .3s,visibility .3s}
+#splash.out{opacity:0;visibility:hidden}
+#sp-anim{width:min(52vw,220px);height:min(52vw,220px)}
+.sp-brand{font-size:30px;font-weight:800;letter-spacing:.12em;color:var(--red);opacity:0;animation:spIn .3s .5s forwards}
+.sp-sub{font-size:11px;font-weight:600;letter-spacing:.24em;color:#6B7280;opacity:0;animation:spIn .3s .7s forwards}
+@keyframes spIn{to{opacity:1}}
+#done{position:fixed;inset:0;z-index:150;background:#FFF4E6;color:#111318;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:10px;padding:24px;text-align:center;animation:fade .2s ease-out}
+#done h3{font-size:22px;color:#0f8f66}#done p{color:#6B7280;max-width:300px}#done button{max-width:280px}
+#dn-anim{width:180px;height:180px;display:grid;place-items:center;font-size:80px}
+#sp-anim,#dn-anim{position:relative}
+.ok::after{content:"";position:absolute;left:50%;top:50%;width:42%;height:42%;transform:translate(-50%,-50%);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5 10-11'/%3E%3C/svg%3E") center/contain no-repeat;
+  clip-path:inset(0 100% 0 0);animation:tick .3s .75s ease-out forwards}
+@keyframes tick{to{clip-path:inset(0 0 0 0)}}
+
+/* Profil (mijoz, light) */
+.phead{display:flex;align-items:center;gap:14px;margin:-18px -18px 0;padding:22px 18px 30px;background:var(--cream)}
+.phead h1{font-size:28px;font-weight:700;line-height:1.1;word-break:break-word}
+.phead p{color:var(--mute);font-size:13px;margin-top:4px}
+.pback{width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid var(--line);flex:none;
+  display:grid;place-items:center;font-size:28px;line-height:1}
+.psheet{margin:-18px -18px 0;padding:22px 18px;background:var(--bg);border-radius:24px 24px 0 0;position:relative;min-height:62vh}
+.ptile{display:block;width:100%;background:var(--cream);border-radius:18px;padding:16px;text-align:left;font-weight:600;margin-bottom:10px;color:#111318}
+.prow{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:14px 4px;text-align:left;font-weight:600;
+  font-size:16px;border-bottom:1px solid var(--line)}
+.prow i{margin-left:auto;font-style:normal;color:var(--mute);font-size:22px}
+.pico{width:30px;text-align:center;font-size:22px;flex:none}
+.pexit{display:block;margin:32px auto 0;font-weight:700;padding:14px 28px;color:var(--red)}
+.pcard{padding:16px;margin-bottom:10px;line-height:1.5}
+.pstat{font-size:13px;font-weight:700;color:var(--red)}
+.pwide{width:100%;margin-bottom:10px}
+
+/* Kuryer: buyurtma kartasi (dark) */
+.tx{background:var(--surf);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:14px}
+.tx.new{animation:hl .4s ease-out 1}
+@keyframes hl{from{box-shadow:0 0 0 6px #E5393555}to{box-shadow:0 0 0 0 #E5393500}}
+.tx-top{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--grad);color:#fff}
+.tx.go .tx-top{background:var(--ok)}
+.tx-no{font-family:var(--h);font-weight:800;font-size:18px}
+.tx-pill{background:#ffffff33;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;letter-spacing:.06em}
+.tx-price{margin-left:auto;font-family:var(--h);font-weight:800;font-size:19px}
+.tx-who{display:flex;align-items:center;gap:12px;padding:14px 16px 10px}
+.tx-av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--elev);color:var(--red);display:grid;place-items:center;font-weight:800;font-size:20px}
+.tx-who b{display:block;font-size:16px}
+.tx-who a.ph{font-size:14px;font-weight:600;text-decoration:none;color:var(--mute)}
+.tx-call,.trk-call{margin-left:auto;flex:none;width:46px;height:46px;border-radius:50%;background:var(--ok);color:#fff!important;
+  display:grid;place-items:center;font-size:20px;text-decoration:none}
+.tx-foods{margin:0 16px 12px;padding:10px 12px;background:var(--elev);border-radius:14px;display:flex;flex-direction:column;gap:6px}
+.tx-foods-h{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}
+.tx-food{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:500}
+.tx-food em{flex:none;font-style:normal;background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:2px 8px;font-size:12px;color:var(--red);font-weight:700}
+.tx-route{margin:0 16px 8px}
+.rp{position:relative;display:flex;gap:12px;padding:2px 0 12px}
+.rp .d{flex:none;width:16px;height:16px;border-radius:50%;margin-top:2px;border:4px solid var(--ok);background:var(--surf);z-index:1}
+.rp .d2{border-color:var(--red)}
+.rp:not(:last-child)::before{content:"";position:absolute;left:7px;top:20px;bottom:0;border-left:2px dotted var(--mute)}
+.rp small{display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.rp b{display:block;font-size:13px;font-weight:600}
+.tx-note{margin:0 16px 12px;padding:10px 12px;background:var(--elev);border-radius:12px;font-size:13px;color:var(--mute)}
+.tx-cta{display:block;width:calc(100% - 32px);min-height:52px;margin:4px 16px 16px;padding:14px;border-radius:14px;
+  background:var(--grad);color:#fff;font-weight:700;font-size:16px}
+.tx-cta.ok{background:var(--ok)}
+.tx-lock{margin:4px 16px 16px}a.tx-nav{margin:0 16px 10px}
+.tx-warn{background:#E5393520;border:1px solid #E5393555;border-radius:16px;padding:14px;margin-bottom:14px;color:var(--ink);font-size:14px}
+.tx-warn button{margin-top:10px}
+.tx-chips{display:flex;gap:8px;margin-bottom:10px;overflow-x:auto}
+.tx-chips button{flex:none;min-height:44px;padding:0 16px;border-radius:14px;background:var(--surf);border:1px solid var(--line);font-weight:600}
+.tx-chips button.on{background:var(--red);color:#fff;border-color:var(--red)}
+.radar-box{text-align:center;padding:36px 16px;color:var(--mute)}
+.radar-box b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+.radar{position:relative;width:120px;height:120px;margin:0 auto 20px;display:grid;place-items:center;font-size:44px}
+.radar::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--red);opacity:.4}
+
+/* Kuryer profili, mijoz kuzatuvi */
+.veh{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 14px}
+.veh button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:16px;background:var(--elev);
+  border:2px solid var(--line);font-weight:600}
+.veh button i{font-style:normal;font-size:36px}
+.veh button.on{border-color:var(--red);background:#E5393524;color:var(--red)}
+.trk{display:flex;align-items:center;gap:12px}
+.trk-av{flex:none;width:56px;height:56px;border-radius:50%;background:var(--cream);border:3px solid #2a7bff;display:grid;place-items:center;font-size:28px}
+.trk-main b{display:block;font-size:16px}.trk-main small{display:block}
+.trk-eta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;background:var(--cream);border-radius:14px;color:#111318}
+.trk-eta b{font-size:18px;color:var(--red)}.trk-eta span{color:#6B7280;font-size:13px}
+.me i{display:block;width:22px;height:22px;border-radius:50%;background:#2a7bff;border:3px solid #fff}
+.send-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.callrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.tx-call{cursor:pointer}
+.rrow{width:100%;text-align:left;align-items:center;color:var(--ink)}.rrow.today{border-color:var(--red)}
+.rrow b{white-space:nowrap}.rnote{font-size:13px;color:var(--mute);margin:-4px 0 12px}
+.rday{margin:-4px 0 14px 10px;padding-left:10px;border-left:3px solid var(--red)}
+.rday .box{margin-bottom:8px;font-size:14px}.up{color:var(--ok)}.down{color:var(--red)}
+
+/* ===== Ilova ichidagi to'lov ===== */
+.qs{position:relative;margin:2px 0 10px}
+.qs input{width:100%;margin:0}
+#qres{display:flex;flex-direction:column;margin-top:6px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 8px 22px #0000002e}
+#qres:empty{display:none}
+.qs-i{display:block;width:100%;text-align:left;padding:12px 14px;border:none;border-bottom:1px solid #0000000f;background:#fff;
+  font-size:13px;line-height:1.35;color:var(--ink)}
+.qs-i.mute{color:var(--mute)}
+.bank{position:relative;overflow:hidden;border-radius:24px;padding:20px;color:#fff;margin-bottom:14px;
+  background:linear-gradient(135deg,#1d1d27,#3a1a1f 55%,#c8161d);box-shadow:0 16px 36px #3a1a0f40}
+.bank::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:#ffffff14}
+.bank small{display:block;opacity:.7;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.bank .num{font:800 22px/1.2 "Courier New",monospace;letter-spacing:.06em;margin:4px 0 14px;word-break:break-all}
+.bank .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bank .hold{font-weight:800;font-size:14px}
+.cpy{flex:none;min-width:44px;height:44px;border-radius:14px;background:#ffffff2e;color:#fff;border:1px solid #ffffff40;font-size:18px}
+.cpbtn{display:block;width:100%;margin-top:14px;padding:14px;border-radius:16px;background:#fff;color:#a82a10;border:none;font-weight:900;font-size:15px;box-shadow:0 6px 16px #0000004d}
+.pamt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-radius:20px;background:#fff1ee;
+  border:1px solid #c8161d33;margin-bottom:14px}
+.pamt b{font-size:24px;color:#c8161d}
+.pamt small{display:block;color:var(--mute)}
+.pamt .cpy{background:#c8161d;border-color:#c8161d}
+.ptime{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:16px;background:#f6f3f1;margin-bottom:14px;font-weight:800}
+.ptime b{font:900 20px/1 "Courier New",monospace;color:#c8161d}
+.ptime.low b{animation:txPulse 1s infinite}
+.psteps{margin:0 0 14px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.psteps li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.4}
+.psteps li i{flex:none;width:24px;height:24px;border-radius:50%;background:#c8161d;color:#fff;font-style:normal;font-weight:900;font-size:12px;display:grid;place-items:center}
+.pup{display:grid;place-items:center;gap:6px;text-align:center;padding:22px 12px;border-radius:20px;border:2px dashed #c8161d66;background:#fff8f6;
+  font-weight:800;color:#a82a10;margin-bottom:14px;cursor:pointer}
+.pup i{font-style:normal;font-size:34px}
+.pup img{max-width:100%;max-height:260px;border-radius:14px}
+.pbox{text-align:center;padding:30px 16px}
+.pbox .big{font-size:64px;margin-bottom:10px}
+.pbox h3{margin:0 0 8px}.pbox p{color:var(--mute);line-height:1.5;margin:0 0 16px}
+.pbox .spin{display:inline-block;animation:pspin 2.4s linear infinite}
+@keyframes pspin{to{transform:rotate(360deg)}}
+.pbanner{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:12px;padding:12px 14px;border-radius:18px;text-align:left;
+  background:linear-gradient(135deg,#f0353b,#c8161d);color:#fff;font-weight:800;box-shadow:0 10px 24px #c8161d4d}
+.pbanner span{flex:1}
+.plink{display:block;margin:6px auto 0;background:none;border:none;color:var(--mute);text-decoration:underline;font-size:13px}
+</style>
+</head>
+<body>
+<div id="splash"><div id="sp-anim"></div><div class="sp-brand">PIZZA MARIO</div><div class="sp-sub">ISSIQ PITSA · TEZ YETKAZISH</div></div>
+<canvas id="snow-canvas"></canvas>
+<div id="toasts"></div>
+<main id="app" class="page">Yuklanmoqda...</main>
+<div id="bar"></div>
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+if(tg?.isVersionAtLeast("6.1")){ tg.setHeaderColor("#B71C1C"); tg.setBackgroundColor("#FFFBF5"); }
+document.addEventListener("touchstart", () => {}, {passive:true});
+document.addEventListener("click", e => { if(e.target.closest("button") && tg?.isVersionAtLeast("6.1")) tg.HapticFeedback.impactOccurred("light"); });
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => Number(n).toLocaleString("ru-RU") + " " + (!role || role === "client" ? tr("som") : "so'm");
+let data, role, tab = "home", cat, cart = {}, chosen = {}, geo = null, order_form = {type:"Yetkazib berish", comment:"", address:""};
+let pick = {}, orders = [], info = null, edit = null, photo = null, last = "";
+const ARRIVE = 150;
+
+/* ---------- Tillar: uz / ru / en ---------- */
+const T = {
+  uz:{add:"+ Qo'shish",order:"Buyurtma",empty:"Savat bo'sh",delivery:"Yetkazib berish",pickup:"Olib ketish",place:"Yetkazish joyi",
+    hint:"Xaritani bosib, uyingiz joyini belgilang",picked:"Nuqta tanlandi",nomap:"Xarita yuklanmadi. Manzilni pastga yozing.",
+    locate:"Joriy joyimni aniqlash",addr:"Manzil: ko'cha, uy, mo'ljal",comment:"Izoh (ixtiyoriy)",place_order:"Buyurtma berish",cart:"Savat",
+    som:"so'm",guest:"Mehmon",psub:"Profilingiz va joriy buyurtmalaringiz",myinfo:"Mening ma'lumotlarim",orders:"Buyurtmalar tarixi",
+    about:"Ilova haqida",lang:"Til",dostavka:"Dostavka",exit:"Ilovadan chiqish",name:"Ism",phone:"Telefon",nophone:"Botda /royxat bosing",
+    noorders:"Hali buyurtma yo'q",st_new:"Qabul qilindi",st_way:"Yo'lda",st_done:"Yetkazildi",loading:"Yuklanmoqda...",
+    abouttext:"Pizza Mario — issiq pitsa va mazali taomlar. Buyurtma bering, kuryer uyingizgacha yetkazadi.",
+    emptyAlert:"Savat bo'sh",needAddr:"Xaritadan nuqtani tanlang yoki manzilni yozing.",
+    doneTitle:"Buyurtma qabul qilindi!",doneText:"Kuryer buyurtmani olgach, uni 🛵 Kuzatuv bo'limida xaritada ko'rasiz.",ok:"Yaxshi",shop:"Pitsaxona manzili (olib ketish)",route:"Yo'l ko'rsatish",
+    finding:"⏳ Joylashuv aniqlanmoqda... GPS aniq nuqtani topguncha biroz kuting.",accuracy:"aniqlik",
+    lowacc:"aniqlik past, pinni surib uyingizni aniq belgilang",drag:"Pinni surib aniq joyni belgilang",
+    geofail:"Joylashuvni aniqlab bo'lmadi. GPS yoqilganini va Telegramga ruxsat berilganini tekshiring yoki xaritada o'zingiz belgilang.",
+    geoperm:"Telegram sozlamalarida lokatsiyaga ruxsat bering."},
+  ru:{add:"+ Добавить",order:"Заказ",empty:"Корзина пуста",delivery:"Доставка",pickup:"Самовывоз",place:"Место доставки",
+    hint:"Нажмите на карту, чтобы отметить ваш адрес",picked:"Точка выбрана",nomap:"Карта не загрузилась. Напишите адрес ниже.",
+    locate:"Определить моё местоположение",addr:"Адрес: улица, дом, ориентир",comment:"Комментарий (необязательно)",place_order:"Оформить заказ",cart:"Корзина",
+    som:"сум",guest:"Гость",psub:"Ваш профиль и текущие заказы",myinfo:"Мои данные",orders:"История заказов",
+    about:"О приложении",lang:"Язык",dostavka:"Доставка",exit:"Выйти из приложения",name:"Имя",phone:"Телефон",nophone:"Нажмите /royxat в боте",
+    noorders:"Заказов пока нет",st_new:"Принят",st_way:"В пути",st_done:"Доставлен",loading:"Загрузка...",
+    abouttext:"Pizza Mario — горячая пицца и вкусные блюда. Сделайте заказ, и курьер доставит его до двери.",
+    emptyAlert:"Корзина пуста",needAddr:"Выберите точку на карте или напишите адрес.",
+    doneTitle:"Заказ принят!",doneText:"Когда курьер заберёт заказ, вы увидите его на карте в разделе 🛵 Отслеживание.",ok:"Хорошо",shop:"Адрес пиццерии (самовывоз)",route:"Проложить маршрут",
+    finding:"⏳ Определяем местоположение... Подождите, пока GPS найдёт точную точку.",accuracy:"точность",
+    lowacc:"точность низкая, передвиньте метку на ваш дом",drag:"Передвиньте метку на точное место",
+    geofail:"Не удалось определить местоположение. Проверьте, включён ли GPS и есть ли у Telegram доступ, или отметьте точку на карте.",
+    geoperm:"Разрешите Telegram доступ к геолокации в настройках."},
+  en:{add:"+ Add",order:"Order",empty:"Your cart is empty",delivery:"Delivery",pickup:"Pickup",place:"Delivery location",
+    hint:"Tap the map to mark your location",picked:"Location selected",nomap:"Map failed to load. Please type your address below.",
+    locate:"Detect my location",addr:"Address: street, house, landmark",comment:"Comment (optional)",place_order:"Place order",cart:"Cart",
+    som:"UZS",guest:"Guest",psub:"Your profile and current orders",myinfo:"My details",orders:"Order history",
+    about:"About the app",lang:"Language",dostavka:"Delivery",exit:"Exit the app",name:"Name",phone:"Phone",nophone:"Press /royxat in the bot",
+    noorders:"No orders yet",st_new:"Received",st_way:"On the way",st_done:"Delivered",loading:"Loading...",
+    abouttext:"Pizza Mario — hot pizza and tasty meals. Place an order and the courier brings it to your door.",
+    emptyAlert:"Your cart is empty",needAddr:"Pick a point on the map or type your address.",
+    doneTitle:"Order received!",doneText:"Once a courier picks up your order, you will see them on the map in 🛵 Tracking.",ok:"Got it",shop:"Pizzeria address (pickup)",route:"Get directions",
+    finding:"⏳ Detecting your location... Wait while GPS finds an exact point.",accuracy:"accuracy",
+    lowacc:"low accuracy, drag the pin onto your house",drag:"Drag the pin to the exact spot",
+    geofail:"Could not detect your location. Check that GPS is on and Telegram has access, or mark the point on the map.",
+    geoperm:"Allow location access for Telegram in settings."}
+};
+const LANGS = [["uz","🇺🇿","O'zbekcha"],["ru","🇷🇺","Русский"],["en","🇬🇧","English"]];
+Object.assign(T.uz, {track:"Kuzatuv",tr_none:"Hozir faol buyurtma yo'q",tr_cook:"Buyurtmangiz tayyorlanmoqda",
+  tr_wait:"Kuryer tayinlanishini kuting. U yo'lga chiqqach, shu yerda xaritada ko'rasiz.",tr_way:"yo'lda",veh_car:"Mashina",veh_scooter:"Skuter",
+  min:"daq",away:"qoldi",mario:"MARIO markazi",homepin:"Manzilingiz",focus:"Hammasini ko'rsatish",courier:"Kuryer",
+  nogps:"Kuryer joyi hali aniqlanmadi"});
+Object.assign(T.ru, {track:"Отслеживание",tr_none:"Сейчас нет активных заказов",tr_cook:"Ваш заказ готовится",
+  tr_wait:"Ожидайте назначения курьера. Когда он выедет, вы увидите его здесь на карте.",tr_way:"в пути",veh_car:"Машина",veh_scooter:"Скутер",
+  min:"мин",away:"осталось",mario:"Центр MARIO",homepin:"Ваш адрес",focus:"Показать всё",courier:"Курьер",
+  nogps:"Местоположение курьера пока не определено"});
+Object.assign(T.en, {track:"Tracking",tr_none:"No active orders right now",tr_cook:"Your order is being prepared",
+  tr_wait:"Wait for a courier to be assigned. Once on the way, you will see them here on the map.",tr_way:"on the way",veh_car:"Car",veh_scooter:"Scooter",
+  min:"min",away:"left",mario:"MARIO center",homepin:"Your address",focus:"Show all",courier:"Courier",
+  nogps:"Courier location is not available yet"});
+Object.assign(T.uz, {sizes:"O'lchamlar", variant:"variant"});
+Object.assign(T.ru, {sizes:"Размеры", variant:"вариант"});
+Object.assign(T.en, {sizes:"Sizes", variant:"option"});
+Object.assign(T.uz, {paycard:"Karta o'tkazmasi",paynow:"To'lash",dfee:"Dostavka",items:"Taomlar",grand:"Jami",
+  needPoint:"Xaritadan yetkazish nuqtasini belgilang.",
+  st_cancel:"Rad etildi",doneText:"Buyurtmangiz adminga yuborildi. Tasdiqlangach xabar beramiz, kuryer yo'lga chiqqach 🛵 Kuzatuv bo'limida ko'rasiz."});
+Object.assign(T.ru, {paycard:"Перевод на карту",paynow:"Оплатить",dfee:"Доставка",items:"Блюда",grand:"Итого",
+  needPoint:"Отметьте точку доставки на карте.",
+  st_cancel:"Отклонён",doneText:"Заказ отправлен администратору. После подтверждения мы сообщим, а курьера вы увидите в разделе 🛵 Отслеживание."});
+Object.assign(T.en, {paycard:"Card transfer",paynow:"Pay",dfee:"Delivery",items:"Items",grand:"Total",
+  needPoint:"Mark the delivery point on the map.",
+  st_cancel:"Rejected",doneText:"Your order was sent to the admin. We'll notify you once it is confirmed; track the courier in 🛵 Tracking."});
+Object.assign(T.uz, {nocard:"Karta orqali to'lov hozircha ulanmagan. Buyurtma berib bo'lmaydi."});
+Object.assign(T.ru, {nocard:"Оплата картой пока не подключена. Оформить заказ нельзя."});
+Object.assign(T.en, {nocard:"Card payment is not connected yet. Orders can't be placed."});
+Object.assign(T.uz, {paycard:"Karta o'tkazmasi",nocard:"Karta ma'lumoti sozlanmagan. Buyurtma berib bo'lmaydi.",
+  doneTitle:"To'lov ma'lumoti botga yuborildi!",ok:"Botga o'tish",
+  doneText:"Botga o'ting: karta raqamiga to'lov qiling va chekni (skrinshot) shu yerga yuboring. To'lov tasdiqlangach buyurtma yo'lga chiqadi."});
+Object.assign(T.ru, {paycard:"Перевод на карту",nocard:"Данные карты не настроены. Оформить заказ нельзя.",
+  doneTitle:"Данные для оплаты отправлены в бот!",ok:"Перейти в бот",
+  doneText:"Откройте бот: переведите сумму на карту и отправьте чек (скриншот) в чат. После подтверждения заказ отправится в доставку."});
+Object.assign(T.en, {paycard:"Card transfer",nocard:"Card details are not set up. Orders can't be placed.",
+  doneTitle:"Payment details were sent to the bot!",ok:"Open the bot",
+  doneText:"Open the bot: transfer the amount to the card and send the receipt (screenshot) in the chat. After confirmation your order goes out for delivery."});
+Object.assign(T.uz, {st_wait:"To'lov tekshirilmoqda"});
+Object.assign(T.ru, {st_wait:"Проверка оплаты"});
+Object.assign(T.en, {st_wait:"Checking payment"});
+function loadLang(){
+  try { const s = localStorage.getItem("lang"); if(T[s]) return s; } catch(e) {}
+  const code = tg?.initDataUnsafe?.user?.language_code || navigator.language || "";
+  return code.startsWith("ru") ? "ru" : code.startsWith("en") ? "en" : "uz";
+}
+Object.assign(T.uz, {qs_ph:"Manzilni qidiring (ko'cha, mahalla, mo'ljal)",searching:"Qidirilmoqda...",qs_none:"Hech narsa topilmadi. Boshqacha yozib ko'ring yoki xaritadan belgilang",qs_err:"Qidiruv ishlamadi. Xaritadan belgilang"});
+Object.assign(T.uz, {pay_copy_card:"Karta raqamini nusxalash",pay_title:"To'lov",pay_card:"Karta raqami",pay_holder:"Karta egasi",pay_amount:"O'tkaziladigan summa",
+  pay_left:"Qolgan vaqt",pay_s1:"Karta raqamini nusxalang va bank ilovangizda o'tkazing",pay_s2:"Aynan shu summani o'tkazing",
+  pay_s3:"To'lov chekining skrinshotini pastga yuklang",pay_pick:"Chekni tanlash (skrinshot)",pay_again:"Boshqa rasm tanlash",
+  pay_send:"Chekni yuborish",pay_cancel:"Buyurtmani bekor qilish",pay_cancel_q:"Buyurtma bekor qilinsinmi?",
+  pay_chk_t:"Chek yuborildi",pay_chk_p:"Admin pul tushganini tekshirmoqda. Tasdiqlangach buyurtma darhol yo'lga chiqadi. Bu oynani yopsangiz ham bo'ladi, sizga xabar beramiz.",
+  pay_ok_t:"To'lov tasdiqlandi!",pay_ok_p:"Buyurtmangiz qabul qilindi.",pay_no_t:"To'lov tasdiqlanmadi",
+  pay_no_p:"Buyurtma bekor qilindi. Xato bo'lsa admin bilan bog'laning yoki qaytadan buyurtma bering.",
+  pay_exp:"To'lov muddati tugadi",pay_banner:"To'lanmagan buyurtma",pay_go:"To'lash",pay_none:"To'lov kutilayotgan buyurtma yo'q",
+  pay_copied:"Nusxalandi",pay_menu:"Menyuga qaytish",pay_wait_img:"Avval chek rasmini tanlang"});
+Object.assign(T.ru, {qs_ph:"Поиск адреса (улица, махалля, ориентир)",searching:"Поиск...",qs_none:"Ничего не найдено. Попробуйте иначе или отметьте на карте",qs_err:"Поиск не сработал. Отметьте на карте"});
+Object.assign(T.ru, {pay_copy_card:"Скопировать номер карты",pay_title:"Оплата",pay_card:"Номер карты",pay_holder:"Владелец карты",pay_amount:"Сумма перевода",
+  pay_left:"Осталось времени",pay_s1:"Скопируйте номер карты и переведите в банковском приложении",pay_s2:"Переведите ровно эту сумму",
+  pay_s3:"Загрузите скриншот чека ниже",pay_pick:"Выбрать чек (скриншот)",pay_again:"Выбрать другое фото",
+  pay_send:"Отправить чек",pay_cancel:"Отменить заказ",pay_cancel_q:"Отменить заказ?",
+  pay_chk_t:"Чек отправлен",pay_chk_p:"Администратор проверяет поступление. После подтверждения заказ сразу уйдёт в доставку. Окно можно закрыть, мы сообщим.",
+  pay_ok_t:"Оплата подтверждена!",pay_ok_p:"Ваш заказ принят.",pay_no_t:"Оплата не подтверждена",
+  pay_no_p:"Заказ отменён. Если это ошибка, свяжитесь с админом или оформите заказ заново.",
+  pay_exp:"Время оплаты истекло",pay_banner:"Неоплаченный заказ",pay_go:"Оплатить",pay_none:"Нет заказов, ожидающих оплаты",
+  pay_copied:"Скопировано",pay_menu:"Вернуться в меню",pay_wait_img:"Сначала выберите фото чека"});
+Object.assign(T.en, {qs_ph:"Search address (street, area, landmark)",searching:"Searching...",qs_none:"Nothing found. Try different words or mark it on the map",qs_err:"Search failed. Mark it on the map"});
+Object.assign(T.en, {pay_copy_card:"Copy card number",pay_title:"Payment",pay_card:"Card number",pay_holder:"Card holder",pay_amount:"Amount to transfer",
+  pay_left:"Time left",pay_s1:"Copy the card number and transfer in your banking app",pay_s2:"Transfer exactly this amount",
+  pay_s3:"Upload a screenshot of the receipt below",pay_pick:"Choose receipt (screenshot)",pay_again:"Choose another photo",
+  pay_send:"Send receipt",pay_cancel:"Cancel order",pay_cancel_q:"Cancel the order?",
+  pay_chk_t:"Receipt sent",pay_chk_p:"The admin is checking the payment. Once confirmed, your order goes out right away. You can close this window, we'll notify you.",
+  pay_ok_t:"Payment confirmed!",pay_ok_p:"Your order was accepted.",pay_no_t:"Payment not confirmed",
+  pay_no_p:"The order was cancelled. If this is a mistake, contact the admin or order again.",
+  pay_exp:"Payment time expired",pay_banner:"Unpaid order",pay_go:"Pay",pay_none:"No orders awaiting payment",
+  pay_copied:"Copied",pay_menu:"Back to menu",pay_wait_img:"Choose a receipt photo first"});
+let lang = loadLang(), psub = "", myOrders = null;
+const tr = k => (T[lang] && T[lang][k]) ?? T.uz[k] ?? k;
+function setLang(code){
+  lang = code;
+  try { localStorage.setItem("lang", code); } catch(e) {}
+  document.documentElement.lang = code;
+  psub = ""; render();
+}
+async function loadMy(){
+  psub = "orders"; myOrders = null; render();
+  try { myOrders = await call("myorders"); } catch(e) { myOrders = []; }
+  if(tab === "profile" && psub === "orders") render();
+}
+function profile(){
+  const name = data.user?.name || tr("guest");
+  const cur = LANGS.find(l => l[0] === lang);
+  const back = psub ? `<button class="pback" onclick="psub='';render()">‹</button>` : `<button class="pback" onclick="go('home')">‹</button>`;
+  const head = `<div class="phead">${back}<div><h1>${esc(name)}</h1><p>${tr("psub")}</p></div></div>`;
+  let body = "";
+  if(psub === "info"){
+    body = `<div class="pcard"><small>${tr("name")}</small><br><b>${esc(name)}</b></div>
+      <div class="pcard"><small>${tr("phone")}</small><br><b>${esc(data.user?.phone || tr("nophone"))}</b></div>`;
+  } else if(psub === "orders"){
+    body = myOrders === null ? `<div class="pcard">${tr("loading")}</div>`
+      : myOrders.length ? myOrders.map(o => {
+          const st = o.done === 2 ? ["❌", tr("st_cancel")] : o.done ? ["✅", tr("st_done")] : o.taken ? ["🛵", tr("st_way")] : !o.approved ? ["⏳", tr("st_wait")] : ["🕒", tr("st_new")];
+          const when = o.created ? new Date(o.created * 1000).toLocaleString(lang === "uz" ? "ru-RU" : lang) : "";
+          return `<div class="pcard"><b>#${o.no}</b> · <span class="pstat">${st[0]} ${st[1]}</span><br>
+            <small>${when}</small><br>${o.items.map(esc).join("<br>")}<br><b>${money(o.total)}</b></div>`;
+        }).join("")
+      : `<div class="pcard">${tr("noorders")}</div>`;
+  } else if(psub === "about"){
+    body = `<div class="pcard">${tr("abouttext")}</div>${shopBox()}`;
+  } else if(psub === "lang"){
+    body = LANGS.map(l => `<button class="prow" onclick="setLang('${l[0]}')"><span class="pico">${l[1]}</span><span>${l[2]}</span><i>${l[0] === lang ? "✓" : ""}</i></button>`).join("");
+  } else {
+    body = `<button class="ptile pwide" onclick="psub='info';render()"><span class="pico">🪪</span>${tr("myinfo")}</button>
+      <button class="prow" onclick="loadMy()"><span class="pico">🧾</span><span>${tr("orders")}</span><i>›</i></button>
+      <button class="prow" onclick="psub='about';render()"><span class="pico">📱</span><span>${tr("about")}</span><i>›</i></button>
+      <button class="prow" onclick="psub='lang';render()"><span class="pico">${cur[1]}</span><span>${cur[2]}</span><i>›</i></button>
+      <button class="pexit" onclick="tg?.close?.()">${tr("exit")}</button>`;
+  }
+  $("app").innerHTML = head + `<div class="psheet">${body}</div>`;
+}
+ // metr: shu masofaga yetganda "Yetkazildi" tugmasi chiqadi
+
+async function call(path, body){
+  const r = await fetch("api/" + path, {method: body ? "POST" : "GET",
+    headers: {"X-Init": tg?.initData || "", "Content-Type": "application/json"},
+    body: body ? JSON.stringify(body) : undefined});
+  const json = await r.json();
+  if(!r.ok) throw new Error(json.error || "Xato");
+  return json;
+}
+const guard = fn => async (...a) => { try { await fn(...a); } catch(e) { alert(e.message); } };
+const nav = list => $("bar").innerHTML = `<nav class="nav${list.length > 5 ? " tight" : ""}">${list.map(([k, i]) =>
+  `<button class="${tab===k?'on':''}" onclick="go('${k}')">${i}</button>`).join("")}</nav>`;
+const mapBox = (lat, lon) => `<iframe title="Xarita" loading="lazy" class="map"
+  src="https://maps.google.com/maps?q=${(+lat).toFixed(6)},${(+lon).toFixed(6)}&z=17&hl=uz&output=embed"></iframe>`;
+const img = m => `<img class="food" src="img/${m.id}?t=${data.stamp}" alt="" onerror="this.style.visibility='hidden'">`;
+
+/* ---------- MIJOZ ---------- */
+function lines(){
+  return Object.entries(cart).map(([key, count]) => {
+    const [id, v] = key.split("_").map(Number);
+    const m = data.menu.find(x => x.id === id);
+    return {key, id, v, count, name: m.name + (m.v[v][0] ? ` (${m.v[v][0]})` : ""), price: m.v[v][1]};
+  });
+}
+const total = () => lines().reduce((s, l) => s + l.price * l.count, 0);
+function change(key, d){
+  cart[key] = Math.max(0, Math.min(50, (cart[key] || 0) + d));
+  if(!cart[key]) delete cart[key];
+  render();
+  if(sheetId) drawFood();
+}
+const stepper = key => `<div class="qty pop"><button onclick="change('${key}',-1)">−</button>${cart[key]}<button onclick="change('${key}',1)">+</button></div>`;
+
+/* ---------- Dostavka narxi va to'lov ---------- */
+const BASE_KM = 5, BASE_FEE = 4000, KM_FEE = 500;
+const payOf = () => "card";
+function deliveryInfo(){
+  if(order_form.type === "Olib ketish" || !geo) return null;
+  const km = Math.round(dist({lat: SHOP.lat, lon: SHOP.lon}, geo) / 100) / 10;
+  return {km, fee: BASE_FEE + Math.max(0, Math.ceil(km - BASE_KM)) * KM_FEE};
+}
+function sumHtml(){
+  const d = deliveryInfo(), items = total();
+  const row = order_form.type === "Olib ketish" ? ""
+    : d ? `<p>🚚 ${tr("dfee")} (${d.km.toFixed(1)} km): <b>${money(d.fee)}</b></p>`
+    : `<p>🚚 ${tr("dfee")}: <small>${tr("needPoint")}</small></p>`;
+  return `<p>🍽 ${tr("items")}: <b>${money(items)}</b></p>${row}<b class="big">${tr("grand")}: ${money(items + (d ? d.fee : 0))}</b>`;
+}
+const payLabel = () => (payOf() === "card" ? "💳 " + tr("paynow") : tr("place_order")) + " · " + money(total() + (deliveryInfo()?.fee || 0));
+function drawSum(){
+  const e = $("sum"); if(e) e.innerHTML = sumHtml();
+  const b = $("sendbtn"); if(b) b.textContent = payLabel();
+}
+
+/* ---------- Taom oynasi: o'lchamlar ro'yxati ---------- */
+let sheetId = null;
+function openFood(id){ sheetId = id; drawFood(); }
+function closeFood(){ sheetId = null; $("fsheet-bg")?.remove(); }
+function drawFood(){
+  const m = data.menu.find(x => x.id === sheetId);
+  if(!m) return closeFood();
+  let bg = $("fsheet-bg");
+  if(!bg){
+    bg = document.createElement("div");
+    bg.id = "fsheet-bg";
+    bg.onclick = e => { if(e.target === bg) closeFood(); };
+    document.body.appendChild(bg);
+  }
+  const old = bg.querySelector(".fsheet")?.scrollTop || 0;
+  bg.innerHTML = `<div class="fsheet">
+    <button class="fclose" onclick="closeFood()">✕</button>
+    ${img(m)}
+    <h3>${esc(m.name)}</h3><small>${esc(m.cat)}</small>
+    <h4>${tr("sizes")}</h4>
+    ${m.v.map((x, i) => {
+      const key = m.id + "_" + i;
+      return `<div class="vrow ${cart[key] ? "in" : ""}">
+        <div><span class="vn">${esc(x[0] || (i + 1) + "-" + tr("variant"))}</span><span class="vp">${money(x[1])}</span></div>
+        ${cart[key] ? stepper(key) : `<button class="add" onclick="change('${key}',1)">${tr("add")}</button>`}
+      </div>`;
+    }).join("")}
+    ${total() ? `<button class="cart static" onclick="closeFood();go('order')">🛒 ${tr("cart")}: ${money(total())}</button>` : ""}
+  </div>`;
+  bg.querySelector(".fsheet").scrollTop = old;
+}
+
+function client(){
+  if(tab === "home"){
+    const cats = [...new Set(data.menu.map(m => m.cat))];
+    if(!cats.includes(cat)) cat = cats[0];
+    $("app").innerHTML = payBanner() + `<div class="hero"><div class="sign"><span>B4</span> Pizza Mario</div></div>
+      <div class="tabs">${cats.map((c, i) => `<button class="${c===cat?'on':''}" data-i="${i}">${esc(c)}</button>`).join("")}</div>
+      <div class="grid">${data.menu.filter(m => m.cat === cat).map(m => {
+        const v = chosen[m.id] < m.v.length ? chosen[m.id] : 0, key = m.id + "_" + v;
+        return `<div class="card"><div class="tap" onclick="openFood(${m.id})">${img(m)}<b>${esc(m.name)}</b></div>
+          ${m.v.length > 1 ? `<select onchange="chosen[${m.id}]=+this.value;render()">${m.v.map((x, i) => `<option value="${i}" ${i===v?"selected":""}>${esc(x[0])}</option>`).join("")}</select>` : ""}
+          <b>${money(m.v[v][1])}</b>${cart[key] ? stepper(key) : `<button class="add" onclick="change('${key}',1)">${tr("add")}</button>`}</div>`;
+      }).join("")}</div>`;
+    document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { cat = cats[b.dataset.i]; render(); });
+  } else if(tab === "order"){
+    $("app").innerHTML = `<h2>${tr("order")}</h2>
+      ${lines().map(l => `<div class="box"><div><b>${esc(l.name)}</b><br>${money(l.price*l.count)}</div>${stepper(l.key)}</div>`).join("") || `<div class="box">${tr("empty")}</div>`}
+      <select onchange="order_form.type=this.value;render()">${["Yetkazib berish","Olib ketish"].map(k => `<option value="${k}" ${order_form.type===k?"selected":""}>${tr(k==="Olib ketish"?"pickup":"delivery")}</option>`).join("")}</select>
+      ${order_form.type === "Olib ketish" ? shopBox() : `<div class="box col"><b>📍 ${tr("place")}</b>
+        <p id="geo-note">${geoNote()}</p>
+        <div class="qs"><input id="qs" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 ${esc(tr("qs_ph"))}"
+          oninput="qsType(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qsRun(this.value)}">
+          <div id="qres"></div></div>
+        <div id="pick" class="pick"></div>
+        <button class="add" onclick="locate()">📍 ${tr("locate")}</button></div>
+      <input id="addr" placeholder="${esc(tr("addr"))}" value="${esc(order_form.address)}" oninput="order_form.address=this.value;addrAuto=false">`}
+      <textarea maxlength="300" rows="3" placeholder="${esc(tr("comment"))}" oninput="order_form.comment=this.value">${esc(order_form.comment)}</textarea>
+      ${data.card ? `<p><small>💳 ${tr("paycard")}</small></p>` : `<div class="tx-warn">⚠️ ${tr("nocard")}</div>`}
+      <div class="box col" id="sum">${sumHtml()}</div>
+      <button id="sendbtn" class="cart static" onclick="send()">${payLabel()}</button>`;
+  } else if(tab === "track"){
+    trackTab();
+  } else if(tab === "pay"){
+    payTab();
+  } else {
+    profile();
+  }
+  if(tab === "order") initMap();
+  nav([["home","🏠"],["order","🛒"],["track","🛵"],["profile","👤"]]);
+  if(tab === "home" && total()) $("bar").innerHTML += `<button class="cart" onclick="go('order')">🛒 ${tr("cart")}: ${money(total())}</button>`;
+}
+/* ---------- Google xarita (Leaflet orqali). Koordinatalar GPS (WGS84), 6 xona aniqlikda ---------- */
+let pickMap = null, pickPin = null, addrAuto = true, mapToken = 0, geocodeId = 0, locating = false;
+function Y(){
+  return new Promise((ok, no) => {
+    let n = 0;
+    (function wait(){
+      if(window.L && L.map) return ok(L);
+      if(++n > 150) return no(new Error("Xarita yuklanmadi"));
+      setTimeout(wait, 100);
+    })();
+  });
+}
+const gl = () => lang === "ru" ? "ru" : lang === "en" ? "en" : "uz";
+function newMap(el, center, zoom){
+  const m = L.map(el, {zoomControl: true}).setView(center, zoom);
+  L.tileLayer("https://{s}.google.com/vt/lyrs=m&hl=" + gl() + "&x={x}&y={y}&z={z}",
+    {subdomains: ["mt0", "mt1", "mt2", "mt3"], maxZoom: 21, maxNativeZoom: 20, attribution: "© Google"}).addTo(m);
+  setTimeout(() => { try { m.invalidateSize(); } catch(e) {} }, 250);
+  return m;
+}
+const fix6 = n => (+n).toFixed(6);
+const ynav = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=${fix6(lat)},${fix6(lon)}&travelmode=driving`;
+const ypoint = (lat, lon) => `https://www.google.com/maps/search/?api=1&query=${fix6(lat)},${fix6(lon)}`;
+/* Pitsaxona: aniq koordinata (Pizza Mario, Al-Farg'oniy 61) */
+const SHOP = {lat: 40.658362, lon: 71.742557, address: "Farg'ona viloyati, Yozyovon tumani, Al-Farg'oniy ko'chasi, 61"};
+const SHOP_APPROX = [SHOP.lat, SHOP.lon];
+const shopPos = () => Promise.resolve([SHOP.lat, SHOP.lon]);
+const vmIcon = (icon, cap, cls) => L.divIcon({className: "", iconSize: [46, 46], iconAnchor: [23, 23],
+  html: `<div class="vm ${cls || ""}"><i>${icon}</i>${cap ? `<span>${esc(cap)}</span>` : ""}</div>`});
+const dotIcon = (color, cap) => L.divIcon({className: "", iconSize: [18, 18], iconAnchor: [9, 9],
+  html: `<div class="dot" style="background:${color}">${cap ? `<span>${esc(cap)}</span>` : ""}</div>`});
+const pinIcon = () => L.divIcon({className: "", iconSize: [30, 38], iconAnchor: [15, 37], html: `<div class="gpin"></div>`});
+const shopMark = c => L.marker(c, {icon: vmIcon("🍕", tr("mario"), "shop"), zIndexOffset: 500})
+  .bindPopup(`<b>🍕 Pizza Mario</b><br>${esc(SHOP.address)}`);
+const shopLink = () => ynav(SHOP.lat, SHOP.lon);
+const shopBox = () => `<div class="box col"><b>🏪 ${tr("shop")}</b><p>${esc(SHOP.address)}</p>
+  <a class="add" target="_blank" href="${shopLink()}">🧭 ${tr("route")}</a></div>`;
+function geoNote(){
+  if(!geo) return tr("hint");
+  let t = "✅ " + tr("picked") + ` · ${fix6(geo.lat)}, ${fix6(geo.lon)}`;
+  if(geo.acc) t += ` · ${tr("accuracy")} ±${Math.round(geo.acc)} m`;
+  if(geo.acc > 60) t += " — " + tr("lowacc");
+  return t;
+}
+function showNote(t){ const n = $("geo-note"); if(n) n.textContent = t; }
+async function initMap(){
+  const box = $("pick");
+  if(!box) return;
+  const token = ++mapToken;
+  try { pickMap?.remove(); } catch(e) {}
+  pickMap = pickPin = null;
+  try { await Y(); } catch(e) { if(box.isConnected) box.textContent = tr("nomap"); return; }
+  if(token !== mapToken || !box.isConnected) return;
+  const start = geo ? [geo.lat, geo.lon] : SHOP_APPROX;
+  pickMap = newMap(box, start, geo ? 18 : 14);
+  shopMark(SHOP_APPROX).addTo(pickMap);
+  pickPin = L.marker(start, {icon: pinIcon(), draggable: true, zIndexOffset: 1000, title: tr("drag")});
+  if(geo) pickPin.addTo(pickMap);
+  pickMap.on("click", e => chooseGeo(e.latlng.lat, e.latlng.lng, 0));
+  pickPin.on("dragend", () => { const c = pickPin.getLatLng(); chooseGeo(c.lat, c.lng, 0); });
+}
+function chooseGeo(lat, lon, acc){
+  geo = {lat: +fix6(lat), lon: +fix6(lon), acc: acc || 0};
+  showNote(geoNote());
+  drawSum();
+  if(pickPin && pickMap){
+    pickPin.setLatLng([geo.lat, geo.lon]);
+    if(!pickMap.hasLayer(pickPin)) pickPin.addTo(pickMap);
+    if(acc) pickMap.setView([geo.lat, geo.lon], 18);
+  }
+  fillAddress(geo.lat, geo.lon);
+}
+/* Nuqtadan ko'cha va uy raqamini topib, manzil maydoniga yozadi (foydalanuvchi o'zi yozgan bo'lsa tegmaydi) */
+async function fillAddress(lat, lon){
+  if(!addrAuto && order_form.address.trim()) return;
+  const id = ++geocodeId;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=${gl()}&lat=${lat}&lon=${lon}`);
+    const j = await r.json();
+    if(id !== geocodeId || (!addrAuto && order_form.address.trim())) return;
+    const a = j.address || {};
+    const street = [a.road || a.pedestrian || a.neighbourhood || a.quarter, a.house_number].filter(Boolean).join(", ");
+    const area = a.village || a.town || a.city || a.suburb || a.county || "";
+    const line = [area, street].filter(Boolean).join(", ") || j.display_name || "";
+    if(!line) return;
+    order_form.address = line;
+    addrAuto = true;
+    const inp = $("addr"); if(inp) inp.value = line;
+  } catch(e) {}
+}
+/* ---------- Manzil qidiruvi (ko'cha, mahalla, mo'ljal) ---------- */
+let qsTimer = null, qsSeq = 0, qsList = [];
+function qsType(v){
+  clearTimeout(qsTimer);
+  if(v.trim().length < 3){ qsSeq++; qsList = []; qsDraw(""); return; }
+  qsTimer = setTimeout(() => qsRun(v), 500);
+}
+async function qsRun(v){
+  v = v.trim();
+  if(v.length < 2) return;
+  const id = ++qsSeq;
+  qsDraw(`<div class="qs-i mute">${tr("searching")}</div>`);
+  const d = 0.4, vb = [SHOP.lon - d, SHOP.lat + d, SHOP.lon + d, SHOP.lat - d].join(",");
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=7&countrycodes=uz` +
+      `&accept-language=${gl()}&viewbox=${vb}&q=${encodeURIComponent(v)}`);
+    const j = await r.json();
+    if(id !== qsSeq) return;
+    qsList = j.map(x => ({lat: +x.lat, lon: +x.lon, label: qsLabel(x)})).filter(x => isFinite(x.lat) && isFinite(x.lon));
+    qsDraw(qsList.length ? qsList.map((x, i) => `<button class="qs-i" onclick="qsPick(${i})">📍 ${esc(x.label)}</button>`).join("")
+      : `<div class="qs-i mute">${tr("qs_none")}</div>`);
+  } catch(e) { if(id === qsSeq) qsDraw(`<div class="qs-i mute">${tr("qs_err")}</div>`); }
+}
+function qsLabel(x){
+  const a = x.address || {};
+  const street = [a.road || a.pedestrian || a.neighbourhood || a.quarter, a.house_number].filter(Boolean).join(", ");
+  const area = a.village || a.town || a.city || a.suburb || a.county || "";
+  const name = x.name && x.name !== a.road && x.name !== area ? x.name : "";
+  return [name, street, area].filter(Boolean).join(", ") || String(x.display_name || "").split(",").slice(0, 3).join(",");
+}
+function qsDraw(h){ const e = $("qres"); if(e) e.innerHTML = h; }
+function qsPick(i){
+  const x = qsList[i];
+  if(!x) return;
+  order_form.address = x.label; addrAuto = false;
+  const inp = $("addr"); if(inp) inp.value = x.label;
+  chooseGeo(x.lat, x.lon, 0);               // manzil yozuvi o'zgarmaydi (addrAuto=false)
+  addrAuto = true;                          // keyin belgini surilsa, manzil yana avtomatik yangilanadi
+  if(pickMap) pickMap.setView([x.lat, x.lon], 17);
+  qsSeq++; qsList = []; qsDraw("");
+  const q = $("qs"); if(q) q.value = "";
+  tg?.HapticFeedback?.impactOccurred?.("light");
+}
+let sending = false;
+const send = guard(async () => {
+  if(sending) return;
+  if(!total()) return alert(tr("emptyAlert"));
+  if(!data.card) return alert(tr("nocard"));
+  const delivery = order_form.type === "Yetkazib berish";
+  if(delivery && !geo) return alert(tr("needPoint"));
+  sending = true;
+  try {
+    const r = await call("order", {items: lines().map(l => [l.id, l.v, l.count]), ...order_form, pay: payOf(),
+      geo: delivery ? geo : null, address: delivery ? order_form.address : ""});
+    cart = {}; order_form.comment = "";
+    tg?.HapticFeedback?.notificationOccurred?.("success");
+    payData = null; pNo = r.no; pImg = null;
+    go("pay");
+  } finally { sending = false; }
+});
+/* Aniq lokatsiya: Telegram LocationManager, keyin GPS bir necha soniya kuzatiladi va eng aniq nuqta olinadi */
+function locate(){
+  if(locating) return;
+  locating = true;
+  showNote(tr("finding"));
+  const done = () => { locating = false; };
+  const lm = tg?.LocationManager;
+  if(lm && tg.isVersionAtLeast("8.0")){
+    const get = () => {
+      if(!lm.isLocationAvailable) return preciseGeo(done);
+      lm.getLocation(d => {
+        if(d && d.latitude != null){
+          const acc = d.horizontal_accuracy || 0;
+          chooseGeo(d.latitude, d.longitude, acc);
+          return acc && acc <= 25 ? done() : preciseGeo(done, acc || Infinity);
+        }
+        if(lm.isAccessRequested && !lm.isAccessGranted){ done(); showNote(tr("geoperm")); return lm.openSettings(); }
+        preciseGeo(done);
+      });
+    };
+    return lm.isInited ? get() : lm.init(get);
+  }
+  preciseGeo(done);
+}
+function preciseGeo(done, best = Infinity){
+  if(!navigator.geolocation){ showNote(tr("geofail")); return done(); }
+  const hadFix = best !== Infinity;
+  let finished = false, id = null;
+  const stop = () => {
+    if(finished) return;
+    finished = true;
+    if(id !== null) navigator.geolocation.clearWatch(id);
+    clearTimeout(timer);
+    if(best === Infinity && !hadFix) showNote(tr("geofail"));
+    done();
+  };
+  const timer = setTimeout(stop, 15000);
+  id = navigator.geolocation.watchPosition(p => {
+    const acc = p.coords.accuracy || 999;
+    if(acc < best){ best = acc; chooseGeo(p.coords.latitude, p.coords.longitude, acc); }
+    if(acc <= 20) stop();
+  }, err => { if(err.code === 1) stop(); }, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
+}
+
+/* ---------- KURYER lokatsiyasi ---------- */
+let myPos = null, nearKey = "", firstFix = true;
+function dist(a, b){
+  const R = 6371000, rad = x => x * Math.PI / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const isNear = o => !!(myPos && o.lat != null && !o.done && o.taken && dist(myPos, {lat:o.lat, lon:o.lon}) <= ARRIVE);
+function setMyPos(p){
+  const acc = p.coords.accuracy || 999;
+  if(myPos && acc > 150 && Date.now() - myPos.ts < 20000) return;  // aniqligi past nuqtani tashlab yuboramiz
+  myPos = {lat: p.coords.latitude, lon: p.coords.longitude, acc, ts: Date.now()};
+  if(firstFix){ firstFix = false; call("pos", myPos).catch(() => {}); }
+  onPos();
+}
+function startTracking(){
+  const opts = {enableHighAccuracy: true, maximumAge: 0, timeout: 30000};
+  const watch = () => navigator.geolocation?.watchPosition(setMyPos, () => {}, opts);
+  const lm = tg?.LocationManager;
+  if(lm && tg.isVersionAtLeast("8.0") && !lm.isInited) lm.init(watch); else watch();
+  setInterval(() => { if(myPos) call("pos", myPos).catch(() => {}); }, 5000);
+}
+function onPos(){
+  const key = orders.filter(isNear).map(o => o.no).join();
+  if(key !== nearKey){ nearKey = key; if(tab === "orders") render(); }
+  if(tab === "map") updateMap();
+  if(tab === "gps") drawGps();
+}
+
+/* ---------- ADMIN va KURYER ---------- */
+function orderCard(o){
+  if(role === "courier") return taxiCard(o);
+  const status = o.done === 2 ? "❌ Rad etilgan" : o.done ? "✅ Yopilgan" : !o.approved ? (o.pay === "card" && !o.paid ? "⏳ To'lov tekshirilmoqda" : "⏳ Tasdiq kutilmoqda") : o.taken ? "🛵 Yo'lda" : "📤 Kuryerlarga yuborilgan";
+  let action = "";
+  if(!o.done){
+    if(role === "admin") action = !o.approved
+      ? `<button class="cart static" onclick="act('approve',${o.no})">${o.pay === "card" && !o.paid ? "✅ Tushdi" : "✅ Tasdiqlash"}</button><button class="add wide" onclick="act('reject',${o.no})">${o.pay === "card" && !o.paid ? "❌ Tushmadi" : "❌ Rad etish"}</button>`
+      : o.type === "Olib ketish" ? `<button class="cart static" onclick="act('done',${o.no})">✅ Topshirildi</button>` : "";
+    else if(!o.taken) action = `<button class="cart static" onclick="act('take',${o.no})">🛵 Zakazni olish</button>`;
+    else if(o.lat == null || isNear(o)) action = `<button class="cart static" onclick="act('done',${o.no})">✅ Yetkazildi</button>`;
+    else {
+      const left = myPos ? Math.round(dist(myPos, {lat:o.lat, lon:o.lon})) + " m qoldi" : "lokatsiyangiz kutilmoqda...";
+      action = `<div class="lock">🔒 «Yetkazildi» tugmasi manzilga yetganingizda chiqadi (${left})</div>`;
+    }
+  }
+  const canRoute = !o.done && o.lat != null && (role === "admin" || o.taken);
+  return `<div class="box col"><b>#${o.no} · ${status} · ${esc(o.type)}</b>
+    <p class="callrow"><span>👤 <b>${esc(o.name)}</b><br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></span><a class="tx-call" href="tel:${esc(o.phone)}">📞</a></p>
+    <p>${o.items.map(esc).join("<br>")}</p><p><b>${money(o.total)}</b></p>
+    <p>${o.pay === "card" ? "💳 Karta o'tkazmasi · " + (o.paid ? "to'langan" : o.receipt ? "chek yuborilgan, tekshiring" : "to'lov kutilmoqda") : "💵 Naqd"}${o.fee ? " · 🚚 " + money(o.fee) : ""}</p>
+    ${o.address ? `<p>🏠 ${esc(o.address)}</p>` : ""}
+    ${o.comment ? `<p>💬 ${esc(o.comment)}</p>` : ""}${o.stars ? `<p>${"⭐".repeat(o.stars)}</p>` : ""}
+    ${!o.done && o.lat != null ? `<p>${o.live ? "🟢 Jonli lokatsiya" : "📍 Buyurtma paytidagi nuqta"}</p>${mapBox(o.lat, o.lon)}` : ""}
+    ${!o.done && o.lat != null ? `<p><small>📍 ${(+o.lat).toFixed(6)}, ${(+o.lon).toFixed(6)}</small></p>
+      <a class="add" target="_blank" href="${ypoint(o.lat, o.lon)}">🗺 Google Maps: aniq joyi</a>` : ""}
+    ${canRoute ? `<a class="add" target="_blank" href="${ynav(o.lat, o.lon)}">🧭 Google Maps: yo'l ko'rsatish</a>` : ""}
+    ${o.courier && role === "admin" ? `<p>🛵 ${esc(o.cname || "ID " + o.courier)}${o.cphone ? ` · 📞 <a href="tel:${esc(o.cphone)}">${esc(o.cphone)}</a>` : ""}${o.cvehicle ? " · " + vehLabel(o.cvehicle) : ""}${o.taken ? "" : " (hali olmagan)"}</p>` : ""}
+    ${action}</div>`;
+}
+function track(){
+  const list = [...(info?.couriers || [])].sort((x, y) => (y.online - x.online) || (x.busy.length - y.busy.length));
+  const delivered = list.reduce((n, c) => n + c.done_today, 0);
+  return `<h2>🛵 Kuryerlar</h2><div class="box col"><b>🟢 Onlayn: ${list.filter(c => c.online).length} / ${list.length}</b>
+    <p>✅ Bugun yetkazilgan: ${delivered} ta</p></div>` + (list.map(c => {
+    const when = c.seen ? new Date(c.seen * 1000).toLocaleTimeString("ru-RU") : "";
+    return `<div class="box col"><b>${esc(c.name)}</b>
+      <p>📞 ${c.phone && c.phone !== "-" ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : "raqam yo'q"}</p>
+      <p>${c.vehicle ? vehLabel(c.vehicle) : "❔ Transport kiritilmagan"}</p>
+      <p>${c.online ? "🟢 Onlayn" : "⚫ Oflayn"}</p>
+      <p>${c.busy.length ? "🔴 Band: " + c.busy.map(n => "#" + n).join(", ") : "🟡 Bo'sh"}</p>
+      <p>✅ Bugun yetkazdi: ${c.done_today} ta</p>
+      <p>${c.seen ? "📍 " + (c.live ? "Jonli" : "Oxirgi") + " lokatsiya: " + when : "📍 Lokatsiya yo'q (kuryer ilovani ochsin)"}</p></div>`;
+  }).join("") || `<div class="box">Kuryer qo'shilmagan</div>`);
+}
+
+/* ---------- Yozyovon tumani xaritasi ---------- */
+let dmap = null, courierLayer = null;
+async function loadBoundary(){
+  try { const c = localStorage.getItem("yozyovon"); if(c) return JSON.parse(c); } catch(e) {}
+  for(const q of ["Yozyovon tumani, Farg'ona", "Yozyovon District, Fergana Region", "Yazyavan District"]){
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&limit=5&q=" + encodeURIComponent(q));
+    const hit = (await r.json()).find(x => /Polygon/.test(x.geojson?.type || "") && /Yozyovon|Yazyavan|Язъяван/i.test(x.display_name));
+    if(hit){ try { localStorage.setItem("yozyovon", JSON.stringify(hit.geojson)); } catch(e) {} return hit.geojson; }
+  }
+  throw new Error("chegara topilmadi");
+}
+async function mapTab(){
+  try { dmap?.remove(); } catch(e) {}
+  dmap = courierLayer = null;
+  const token = ++mapToken;
+  $("app").innerHTML = `<h2>🗺 Yozyovon tumani</h2><div id="dmap" class="dmap ${role === "courier" ? "bigmap" : ""}"></div>
+    <div class="box col" id="dlegend"></div>`;
+  try { await Y(); } catch(e) { const b = $("dmap"); if(b) b.textContent = "Xarita yuklanmadi. Internetni tekshiring."; return; }
+  if(token !== mapToken || !$("dmap")) return;
+  const mine = dmap = newMap("dmap", SHOP_APPROX, 12);
+  courierLayer = L.layerGroup().addTo(mine);
+  shopMark(SHOP_APPROX).addTo(mine);
+  loadBoundary().then(g => {
+    if(dmap !== mine) return;
+    const area = L.geoJSON(g, {interactive: false, style: {color: "#e0252b", weight: 3, fillColor: "#e0252b", fillOpacity: .08}}).addTo(mine);
+    mine.fitBounds(area.getBounds(), {padding: [10, 10]});
+  }).catch(() => {
+    if(dmap !== mine) return;
+    L.circle(SHOP_APPROX, {radius: 12000, color: "#e0252b", dashArray: "6 6", fillOpacity: .05, interactive: false}).addTo(mine);
+    $("dlegend")?.insertAdjacentHTML("afterbegin", "<p>⚠️ Tuman chegarasi yuklanmadi, taxminiy doira ko'rsatilgan.</p>");
+  });
+  updateMap();
+}
+function updateMap(){
+  if(!dmap || !courierLayer || !$("dmap")) return;
+  courierLayer.clearLayers();
+  const pins = orders.filter(o => !o.done && o.lat != null);
+  pins.forEach(o => {
+    const body = `<b>#${o.no}</b> ${esc(o.name)}${o.address ? "<br>🏠 " + esc(o.address) : ""}<br><small>${fix6(o.lat)}, ${fix6(o.lon)}</small><br>` +
+      (role === "courier" && !o.taken ? "Avval «Zakazni olish» ni bosing" : `<a target="_blank" href="${ynav(o.lat, o.lon)}">🧭 Yo'l ko'rsatish</a>`);
+    L.marker([o.lat, o.lon], {icon: pinIcon()}).bindTooltip("#" + o.no, {permanent: true, direction: "top", offset: [0, -38]})
+      .bindPopup(body).addTo(courierLayer);
+  });
+  if(role === "courier"){
+    if(myPos) L.marker([myPos.lat, myPos.lon], {icon: dotIcon("#2a7bff", "Siz"), zIndexOffset: 900}).addTo(courierLayer);
+    $("dlegend").querySelectorAll(".stat").forEach(n => n.remove());
+    $("dlegend").insertAdjacentHTML("beforeend", `<p class="stat">🔵 Siz &nbsp; 🔴 Buyurtma manzili (bosing — navigatsiya)</p>
+      <p class="stat">${myPos ? "📍 Lokatsiyangiz aniqlandi" : "⏳ Lokatsiyangiz aniqlanmoqda... ruxsat bering"}</p>`);
+    return;
+  }
+  const list = info?.couriers || [];
+  list.filter(c => c.lat != null).forEach(c => L.marker([c.lat, c.lon], {icon: dotIcon(c.online ? "#18B981" : "#9AA3AF",
+    (c.vehicle === "car" ? "🚗 " : c.vehicle === "scooter" ? "🛵 " : "") + c.name + (c.busy.length ? " 🔴" : " 🟡"))}).addTo(courierLayer));
+  const shown = list.filter(c => c.lat != null).length;
+  $("dlegend").querySelectorAll(".stat").forEach(n => n.remove());
+  $("dlegend").insertAdjacentHTML("beforeend", `<p class="stat">🍕 Pitsaxona &nbsp; 🟢 Onlayn kuryer &nbsp; ⚪ Oflayn &nbsp; 🔴 Buyurtma manzili</p>
+    <p class="stat">Xaritada: ${shown} / ${list.length} kuryer · ${pins.length} ta buyurtma manzili</p>`);
+}
+
+/* ---------- Yetkazildi bildirishnomasi (5 daqiqa) ---------- */
+let fetchedAt = Date.now(), dismissed = new Set();
+const shown = new Map();
+function closeToast(key){ dismissed.add(key); shown.get(key)?.remove(); shown.delete(key); }
+function drawToasts(){
+  const box = $("toasts");
+  if(role !== "admin" || !box) return;
+  const spent = (Date.now() - fetchedAt) / 1000;
+  const add = (key, left, cls, html) => {
+    if(left <= 0 || dismissed.has(key) || shown.has(key)) return;
+    const el = document.createElement("div");
+    el.className = "toast " + cls;
+    el.innerHTML = html + `<button onclick="closeToast('${key}')">✕</button>`;
+    box.appendChild(el); shown.set(key, el);
+    setTimeout(() => closeToast(key), left);   // 2 daqiqa turadi va o'zi yo'qoladi
+  };
+  orders.forEach(o => {
+    if(o.done && o.ago != null)
+      add("d" + o.no, 120000 - (o.ago + spent) * 1000, "",
+        `<b>✅ Yetkazildi #${o.no}</b><br>👤 ${esc(o.name)} · 📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>
+        ${o.courier ? `<br>🛵 ${esc(o.cname || "ID " + o.courier)}` : ""}`);
+    else if(o.taken && o.taken_ago != null)
+      add("t" + o.no, 120000 - (o.taken_ago + spent) * 1000, "take",
+        `<b>🛵 Buyurtma #${o.no} olindi</b><br>👤 ${esc(o.cname || "ID " + o.courier)}${o.cvehicle ? " · " + vehLabel(o.cvehicle) : ""}
+        ${o.cphone ? `<br>📞 <a href="tel:${esc(o.cphone)}">${esc(o.cphone)}</a>` : ""}`);
+  });
+}
+const act = guard(async (what, no) => {
+  if(what === "done" && !confirm("Buyurtma topshirildimi?")) return;
+  if(what === "reject" && !confirm("Buyurtma rad etilsinmi?")) return;
+  await call(what, {no}); hist = null; await refresh(true);
+});
+async function refresh(force){
+  const fresh = await call("orders");
+  fetchedAt = Date.now();
+  if(role === "admin") info = await call("staff", {});
+  noteNew(fresh);
+  orders = fresh;
+  const text = JSON.stringify([fresh, info?.couriers]);
+  drawToasts();
+  if(tab === "map") updateMap();
+  else if(tab === "gps") buildGnav();
+  else if((force || text !== last) && (tab === "orders" || tab === "track")) render();
+  if(tab === "report" && Date.now() - repAt > 60000) loadReport(true);
+  last = text;
+}
+function courier(){
+  if(tab === "map") mapTab();
+  else if(tab === "gps") gpsTab();
+  else if(tab === "money") moneyTab();
+  else if(tab === "hist") histTab();
+  else if(tab === "cprof") cprofTab();
+  else ordersTab();
+  nav([["orders","📦"],["map","🗺"],["gps","📍"],["money","💰"],["hist","📜"],["cprof","👤"]]);
+}
+function admin(){
+  if(tab === "orders") $("app").innerHTML = `<h2>📦 Buyurtmalar</h2>` + (orders.map(orderCard).join("") || `<div class="box">Buyurtma yo'q</div>`);
+  if(tab === "track") $("app").innerHTML = track();
+  if(tab === "map") mapTab();
+  if(tab === "menu") $("app").innerHTML = `<h2>🍕 Menyu</h2><button class="cart static" onclick="openItem(0)">+ Yangi taom</button>` +
+    data.menu.map(m => `<div class="box"><div class="row-item">${img(m)}<div><b>${esc(m.name)}</b><br>${esc(m.cat)} · ${money(m.v[0][1])}</div></div>
+      <button class="add" onclick="openItem(${m.id})">✏️</button></div>`).join("");
+  if(tab === "edit"){
+    const m = edit;
+    $("app").innerHTML = `<h2>${m.id ? "Tahrirlash" : "Yangi taom"}</h2>
+      <input id="f-name" placeholder="Nomi" value="${esc(m.name)}">
+      <input id="f-cat" list="cats" placeholder="Bo'lim (masalan: Pitsa)" value="${esc(m.cat)}">
+      <datalist id="cats">${[...new Set(data.menu.map(x => x.cat))].map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+      <textarea id="f-v" rows="4" placeholder="Narx: 30000&#10;yoki har qatorda: Mini 26000">${esc(m.v.map(x => (x[0] + " " + x[1]).trim()).join("\n"))}</textarea>
+      <div class="box col">Rasm<input type="file" accept="image/*" onchange="pickPhoto(this)"></div>
+      <button class="cart static" onclick="saveItem()">Saqlash</button>
+      ${m.id ? `<button class="add wide" onclick="removeItem()">🗑 O'chirish</button>` : ""}`;
+  }
+  if(tab === "report") reportTab();
+  nav([["orders","📦"],["track","🛵"],["map","🗺"],["menu","🍕"],["report","📊"]]);
+}
+
+/* ---------- ADMIN: 📊 Hisobot (kunlik va oylik tushum) ---------- */
+let rep = null, repAt = 0, repDay = null, repDayOrders = null;
+const UZ_MONTHS = ["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"];
+const UZ_WD = ["Yakshanba","Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba"];
+function dayLabel(d){
+  const [y, m, dd] = d.split("-").map(Number);
+  return `${dd}-${UZ_MONTHS[m - 1].toLowerCase()} ${y} · ${UZ_WD[new Date(y, m - 1, dd).getDay()]}`;
+}
+const monthLabel = d => { const [y, m] = d.split("-").map(Number); return `${UZ_MONTHS[m - 1]} ${y}`; };
+async function loadReport(quiet){
+  try {
+    const fresh = await call("report");
+    repAt = Date.now();
+    const changed = JSON.stringify(fresh) !== JSON.stringify(rep);
+    rep = fresh;
+    if(tab === "report" && (!quiet || changed)) render();
+  } catch(e) { if(!quiet) alert(e.message); }
+}
+async function openDay(d){
+  if(repDay === d){ repDay = null; return render(); }
+  repDay = d; repDayOrders = null; render();
+  try { repDayOrders = (await call("report?day=" + d)).orders; } catch(e) { repDayOrders = []; }
+  if(tab === "report" && repDay === d) render();
+}
+function dayOrders(){
+  if(repDayOrders === null) return `<div class="rday"><div class="box">Yuklanmoqda...</div></div>`;
+  if(!repDayOrders.length) return `<div class="rday"><div class="box">Bu kuni yakunlangan buyurtma yo'q</div></div>`;
+  return `<div class="rday">` + repDayOrders.map(o => `<div class="box col"><b>#${o.no} · ${new Date(o.t * 1000).toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"})} · ${money(o.total)}</b>
+    <p>👤 ${esc(o.name || "-")} · ${esc(o.phone || "")}</p><p><small>${o.items.map(esc).join(" · ")}</small></p>
+    <p><small>${o.type === "Olib ketish" ? "🏪 Olib ketish" : "🛵 " + esc(o.cname || "Kuryer")}</small></p></div>`).join("") + `</div>`;
+}
+function reportTab(){
+  if(!rep){ $("app").innerHTML = `<h2>📊 Hisobot</h2><div class="box">Yuklanmoqda...</div>`; return; }
+  const t = rep.today;
+  const dayRow = (d, i) => {
+    const name = i === 0 ? "Bugun · " : i === 1 ? "Kecha · " : "";
+    return `<button class="box rrow ${i === 0 ? "today" : ""}" onclick="openDay('${d.d}')"><div>${name}${dayLabel(d.d)}<br>
+      <small>${d.n} ta buyurtma ${repDay === d.d ? "▲" : "▼"}</small></div><b>${money(d.s)}</b></button>${repDay === d.d ? dayOrders() : ""}`;
+  };
+  $("app").innerHTML = `<h2>📊 Hisobot</h2>
+    <div class="row2"><div class="box col"><small>📅 Bugungi tushum</small><b class="big">${money(t.s)}</b><p>${t.n} ta buyurtma</p></div>
+    <div class="box col"><small>🗓 ${monthLabel(rep.month.d).split(" ")[0]} oyi tushumi</small><b class="big">${money(rep.month.s)}</b><p>${rep.month.n} ta buyurtma</p></div></div>
+    ${rep.open ? `<div class="box">⏳ Hozir jarayonda: <b>${rep.open} ta</b></div>` : ""}
+    <p class="rnote">Kunlik hisob har kuni soat 00:00 da 0 dan boshlanadi. O'tgan kun tushumi kunlar ro'yxatida va oylik hisobda saqlanib qoladi. Faqat yakunlangan (yetkazilgan yoki topshirilgan) buyurtmalar hisoblanadi.</p>
+    <h2>📅 Kunlik hisobot</h2>${rep.days.map(dayRow).join("")}
+    <h2>🗓 Oylik hisobot</h2>${rep.months.map(m => `<div class="box"><div>${monthLabel(m.d)}<br><small>${m.n} ta buyurtma</small></div><b>${money(m.s)}</b></div>`).join("")}`;
+}
+function openItem(id){ edit = data.menu.find(m => m.id === id) || {id:0, name:"", cat:"", v:[]}; photo = null; go("edit"); }
+function pickPhoto(input){
+  const file = input.files[0];
+  if(!file) return;
+  const pic = new Image();
+  pic.onload = () => {
+    const k = Math.min(1, 400 / Math.max(pic.width, pic.height)), c = document.createElement("canvas");
+    c.width = pic.width * k; c.height = pic.height * k;
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(pic, 0, 0, c.width, c.height);
+    photo = c.toDataURL("image/jpeg", .8).split(",")[1];
+    URL.revokeObjectURL(pic.src);
+  };
+  pic.onerror = () => alert("Rasm ochilmadi");
+  pic.src = URL.createObjectURL(file);
+}
+const saveItem = guard(async () => {
+  const v = $("f-v").value.split("\n").map(s => s.trim()).filter(Boolean).map(s => {
+    const match = s.match(/^(.*?)[\s:-]*(\d+)$/);
+    if(!match) throw new Error("Narx qatori noto'g'ri: " + s);
+    return [match[1].trim(), +match[2]];
+  });
+  data.menu = await call("item", {id: edit.id, name: $("f-name").value, cat: $("f-cat").value, v, img: photo});
+  data.stamp = Date.now(); go("menu");
+});
+const removeItem = guard(async () => {
+  if(!confirm("O'chirilsinmi?")) return;
+  data.menu = await call("delete", {id: edit.id}); go("menu");
+});
+const staff = guard(async body => { info = await call("staff", body); if(tab === "staff") render(); });
+function addCourier(){
+  const id = +$("c-id").value;
+  if(!id) return alert("ID raqamini kiriting");
+  staff({add: id, name: $("c-name").value, phone: $("c-phone").value});
+}
+
+/* ---------- KURYER: lokatsiya, tushum, tarix ---------- */
+let hist = null, gmap = null, gme = null, gacc = null, groute = null, gmr = null, gTarget = null, gKey = "", gLast = 0, follow = true;
+function killMaps(){
+  mapToken++;
+  clearInterval(pTimer); clearInterval(pPoll); pTimer = pPoll = null;
+  try { tmap?.remove(); } catch(e) {} tmap = null; tPins = {}; clearInterval(tTimer); tTimer = null;
+  try { dmap?.remove(); } catch(e) {} dmap = courierLayer = null;
+  try { gmap?.remove(); } catch(e) {} gmap = gme = gacc = groute = gmr = null; gKey = "";
+  try { pickMap?.remove(); } catch(e) {} pickMap = pickPin = null;
+}
+const fmtDist = m => m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1) + " km";
+const activeOrders = () => orders.filter(o => o.taken && !o.done && o.lat != null);
+async function gpsTab(){
+  const token = ++mapToken;
+  $("app").innerHTML = `<h2>📍 Lokatsiya</h2><div class="box col" id="gstat"></div>
+    <div id="gmap" class="dmap bigmap"></div>
+    <button class="cart static" onclick="relocate()">🎯 Joyimni aniqlash</button><div id="gnav"></div>`;
+  buildGnav(); drawGps();
+  try { await Y(); } catch(e) { const b = $("gmap"); if(b) b.textContent = "Xarita yuklanmadi. Internetni tekshiring."; return; }
+  if(token !== mapToken || tab !== "gps" || !$("gmap")) return;
+  gmap = newMap("gmap", myPos ? [myPos.lat, myPos.lon] : SHOP_APPROX, myPos ? 17 : 13);
+  groute = L.layerGroup().addTo(gmap);
+  shopMark(SHOP_APPROX).addTo(gmap);
+  gmap.on("dragstart", () => { follow = false; });
+  drawGps();
+  if(gTarget && myPos) routeTo(gTarget, true);
+}
+function buildGnav(){
+  const list = activeOrders(), key = list.map(o => o.no).join();
+  if(!$("gnav") || key === gKey) return;
+  gKey = key;
+  if(gTarget && !list.some(o => o.no === gTarget)){ gTarget = null; groute?.clearLayers(); }
+  $("gnav").innerHTML = list.length ? `<h2>🧭 Navigator</h2>` + list.map(o => `<div class="box col"><b>#${o.no} · ${esc(o.name)}</b>
+    ${o.address ? `<p>🏠 ${esc(o.address)}</p>` : ""}<p>📏 <span id="gd-${o.no}">—</span></p>
+    <button class="cart static" onclick="routeTo(${o.no})">🧭 Xaritada yo'nalish</button>
+    <a class="add" target="_blank" href="${ynav(o.lat, o.lon)}">📲 Google Maps'da ochish</a></div>`).join("")
+    : `<div class="box">Navigator uchun avval buyurtmani «Zakazni olish» bilan oling.</div>`;
+}
+function drawGps(){
+  const st = $("gstat");
+  if(!st) return;
+  if(!myPos){ st.innerHTML = "<p>⏳ Lokatsiya aniqlanmoqda... Lokatsiyaga ruxsat bering.</p>"; return; }
+  st.innerHTML = `<p>${myPos.acc <= 30 ? "✅ Aniq" : myPos.acc <= 100 ? "🟡 O'rtacha aniqlik" : "⚠️ Aniqlik past"} · ±${Math.round(myPos.acc)} m</p>
+    <p>🕒 Oxirgi yangilanish: ${new Date(myPos.ts).toLocaleTimeString("ru-RU")}</p>
+    <p><small>${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}</small></p>`;
+  activeOrders().forEach(o => {
+    const el = $("gd-" + o.no);
+    if(el && o.no !== gTarget) el.textContent = fmtDist(dist(myPos, {lat: o.lat, lon: o.lon}));
+  });
+  if(!gmap) return;
+  const ll = [myPos.lat, myPos.lon];
+  if(gme) gme.setLatLng(ll);
+  else gme = L.marker(ll, {icon: dotIcon("#2a7bff", "Siz"), zIndexOffset: 900}).addTo(gmap);
+  if(gacc){ gacc.setLatLng(ll); gacc.setRadius(myPos.acc); }
+  else gacc = L.circle(ll, {radius: myPos.acc, color: "#2a7bff", weight: 1, fillOpacity: .15, interactive: false}).addTo(gmap);
+  if(follow) gmap.setView(ll, Math.max(gmap.getZoom(), 17));
+  if(gTarget && Date.now() - gLast > 30000) routeTo(gTarget, false);
+}
+/* Yo'l: OSRM marshrut xizmati (ishlamasa — to'g'ri chiziq) */
+let routeSeq = 0;
+async function routeTo(no, refit = true){
+  const o = orders.find(x => x.no === no);
+  if(!o || !myPos){ if(refit) alert("Lokatsiyangiz hali aniqlanmagan. Biroz kuting."); return; }
+  gTarget = no; gLast = Date.now();
+  const a = [myPos.lat, myPos.lon], b = [o.lat, o.lon];
+  const straight = fmtDist(dist(myPos, {lat: o.lat, lon: o.lon})) + " (to'g'ri chiziq)";
+  const setText = t => { const e = $("gd-" + no); if(e) e.textContent = t; };
+  if(!gmap || !groute || tab !== "gps") return setText(straight);
+  if(refit) follow = false;
+  const seq = ++routeSeq, mine = gmap;
+  let path = null, text = straight;
+  try {
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`);
+    const rt = (await r.json()).routes?.[0];
+    if(rt){ path = rt.geometry.coordinates.map(([x, y]) => [y, x]); text = fmtDist(rt.distance) + " · ~" + Math.max(1, Math.round(rt.duration / 60)) + " daq"; }
+  } catch(e) {}
+  if(seq !== routeSeq || gmap !== mine || !groute) return;
+  groute.clearLayers();
+  const line = L.polyline(path || [a, b], {color: "#2a7bff", weight: path ? 6 : 5, dashArray: path ? null : "8 8"}).addTo(groute);
+  L.marker(b, {icon: pinIcon()}).bindTooltip("#" + no, {permanent: true, direction: "top", offset: [0, -38]}).addTo(groute);
+  setText(text);
+  if(refit) gmap.fitBounds(line.getBounds(), {padding: [30, 30]});
+}
+function relocate(){
+  follow = true;
+  if(!navigator.geolocation) return alert("Qurilma lokatsiyani qo'llamaydi");
+  navigator.geolocation.getCurrentPosition(setMyPos, () => alert("Lokatsiyaga ruxsat bering"),
+    {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+}
+const loadHist = guard(async () => { hist = await call("history"); if(tab === "money" || tab === "hist") render(); });
+const fmtDay = d => d.split("-").reverse().join(".");
+function moneyTab(){
+  if(!hist){ $("app").innerHTML = `<h2>💰 Tushum</h2><div class="box">Yuklanmoqda...</div>`; return; }
+  $("app").innerHTML = `<h2>💰 Tushum</h2>
+    <div class="row2"><div class="box col"><small>Bugun</small><b class="big">${money(hist.today.s)}</b><p>${hist.today.n} ta buyurtma</p></div>
+    <div class="box col"><small>Shu oy</small><b class="big">${money(hist.month.s)}</b><p>${hist.month.n} ta buyurtma</p></div></div>
+    <h2>📅 Kunlar tarixi</h2>${hist.days.map(d => `<div class="box"><div>${fmtDay(d.d)}<br><small>${d.n} ta buyurtma</small></div><b>${money(d.s)}</b></div>`).join("") || `<div class="box">Hali yetkazilgan buyurtma yo'q</div>`}
+    <h2>🗓 Oylar tarixi</h2>${hist.months.map(m => `<div class="box"><div>${fmtDay(m.d)}<br><small>${m.n} ta buyurtma</small></div><b>${money(m.s)}</b></div>`).join("") || `<div class="box">Hali yo'q</div>`}`;
+}
+function histTab(){
+  if(!hist){ $("app").innerHTML = `<h2>📜 Yetkazilganlar</h2><div class="box">Yuklanmoqda...</div>`; return; }
+  $("app").innerHTML = `<h2>📜 Yetkazilganlar</h2>` + (hist.orders.map(o => `<div class="box col"><b>#${o.no} · ✅ ${o.done_at ? new Date(o.done_at * 1000).toLocaleString("ru-RU") : ""}</b>
+    <p class="callrow"><span>👤 <b>${esc(o.name)}</b><br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></span><a class="tx-call" href="tel:${esc(o.phone)}">📞</a></p>
+    ${o.address ? `<p>🏠 ${esc(o.address)}</p>` : ""}
+    <p>${o.items.map(esc).join("<br>")}</p><p><b>${money(o.total)}</b></p>
+    ${o.comment ? `<p>💬 ${esc(o.comment)}</p>` : ""}${o.stars ? `<p>${"⭐".repeat(o.stars)}</p>` : ""}
+    ${o.lat != null ? `<a class="add" target="_blank" href="${ypoint(o.lat, o.lon)}">📍 Google Maps'da ko'rish</a>` : ""}</div>`).join("") || `<div class="box">Hali yetkazilgan buyurtma yo'q</div>`);
+}
+
+/* ---------- Qishki fon: qor yog'adi ---------- */
+(function(){
+  const cv = $("snow"), cx = cv?.getContext("2d");
+  if(!cx || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  let W, H, flakes = [];
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const size = () => { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.width = W + "px"; cv.style.height = H + "px"; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  const make = fresh => ({x: Math.random() * W, y: fresh ? -10 : Math.random() * H, r: 1 + Math.random() * 3.2,
+    v: .4 + Math.random() * 1.1, a: Math.random() * 6.28, s: .004 + Math.random() * .012});
+  size();
+  flakes = Array.from({length: Math.round(Math.min(110, W * H / 9000))}, () => make(false));
+  addEventListener("resize", size);
+  let last = 0;
+  (function tick(t){
+    requestAnimationFrame(tick);
+    if(document.hidden || t - last < 33) return;
+    last = t;
+    cx.clearRect(0, 0, W, H);
+    cx.fillStyle = "#fff";
+    for(const f of flakes){
+      f.y += f.v * (f.r / 2.2 + .5); f.a += f.s * 16; f.x += Math.sin(f.a) * .6 + .15;
+      if(f.y > H + 6 || f.x > W + 6){ Object.assign(f, make(true)); f.x = Math.random() * W; }
+      cx.globalAlpha = .45 + f.r / 6;
+      cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.283); cx.fill();
+    }
+  })(0);
+})();
+
+/* ---------- KURYER: taxi uslubidagi buyurtmalar ---------- */
+const vehLabel = v => v === "car" ? "🚗 Mashina" : v === "scooter" ? "🛵 Skuter" : "";
+const courierReady = () => !!(data?.courier?.name && data.courier.phone && data.courier.vehicle);
+const knownNew = new Set(); let newInit = false;
+function noteNew(list){
+  if(role !== "courier") return;
+  let fresh = 0;
+  list.forEach(o => { if(!o.taken && !knownNew.has(o.no)){ knownNew.add(o.no); fresh++; } });
+  if(newInit && fresh) tg?.HapticFeedback?.notificationOccurred?.("warning");
+  newInit = true;
+}
+const foodRows = items => items.map(t => {
+  const m = String(t).match(/^(.*) x (\d+)$/);
+  return `<div class="tx-food"><span>${esc(m ? m[1] : t)}</span>${m ? `<em>× ${m[2]}</em>` : ""}</div>`;
+}).join("");
+function agoText(ts){
+  if(!ts) return "";
+  const sec = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+  return sec < 60 ? "hozirgina" : sec < 3600 ? Math.floor(sec / 60) + " daq oldin" : Math.floor(sec / 3600) + " soat oldin";
+}
+function taxiCard(o){
+  const taken = !!o.taken, ready = o.lat == null || isNear(o);
+  const home = o.lat != null ? {lat: o.lat, lon: o.lon} : null;
+  const shopKm = home && SHOP.lat != null ? fmtDist(dist({lat: SHOP.lat, lon: SHOP.lon}, home)) : "";
+  const meKm = home && myPos ? fmtDist(dist(myPos, home)) : "";
+  let action;
+  if(!taken) action = `<button class="tx-cta" onclick="takeOrder(${o.no})">🛵 Zakazni olish</button>`;
+  else if(ready) action = `<button class="tx-cta ok" onclick="act('done',${o.no})">✅ Yetkazildi</button>`;
+  else action = `<div class="lock tx-lock">🔒 «Yetkazildi» tugmasi manzilga yetganingizda chiqadi (${meKm ? meKm + " qoldi" : "lokatsiyangiz kutilmoqda..."})</div>`;
+  return `<div class="tx ${taken ? "go" : "new"}">
+    <div class="tx-top"><span class="tx-no">#${o.no}</span><span class="tx-pill">${taken ? "YO'LDA" : "YANGI"}</span>
+      <span class="tx-price">${money(o.total)}</span></div>
+    <div class="tx-who"><div class="tx-av">${esc((o.name || "?").trim().charAt(0).toUpperCase())}</div>
+      <div><b>${esc(o.name)}</b><a class="ph" href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>
+      <a class="tx-call" href="tel:${esc(o.phone)}">📞</a></div>
+    <div class="tx-foods"><div class="tx-foods-h"><span>🍽 Taomlar</span><span>${agoText(o.created)}</span></div>${foodRows(o.items)}</div>
+    <div class="tx-route">
+      <div class="rp"><span class="d"></span><div><small>MARIO markazi</small><b>${esc(SHOP.address)}</b></div></div>
+      <div class="rp"><span class="d d2"></span><div><small>Mijoz manzili${shopKm ? " · " + shopKm : ""}</small>
+        <b>${esc(o.address || "📍 xaritadagi nuqta")}</b>${meKm ? `<small>Sizdan: ${meKm}</small>` : ""}</div></div>
+    </div>
+    ${o.comment ? `<div class="tx-note">💬 ${esc(o.comment)}</div>` : ""}
+    ${taken && home ? `<a class="add tx-nav" target="_blank" href="${ynav(o.lat, o.lon)}">🧭 Google Maps: yo'l ko'rsatish</a>` : ""}
+    ${action}</div>`;
+}
+function takeOrder(no){
+  if(!courierReady()){ alert("Avval 👤 Profil bo'limida ism, telefon va transportni (mashina yoki skuter) kiriting."); return go("cprof"); }
+  act("take", no);
+}
+function ordersTab(){
+  const warn = courierReady() ? "" : `<div class="tx-warn">⚠️ Buyurtma olish uchun avval 👤 Profil bo'limida ism, telefon va transportni (🚗 mashina / 🛵 skuter) kiriting.
+    <button class="add wide" onclick="go('cprof')">👤 Profilni to'ldirish</button></div>`;
+  $("app").innerHTML = `<h2>📦 Buyurtmalar</h2>${warn}` + (orders.map(taxiCard).join("") ||
+    `<div class="radar-box"><div class="radar">🍕</div><b>Buyurtma kutilmoqda...</b>Yangi buyurtma kelsa, shu yerda va botda xabar keladi.</div>`);
+}
+
+/* ---------- KURYER: profil (ism, telefon, mashina yoki skuter) ---------- */
+let cpVeh = null;
+function cprofTab(){
+  const c = data.courier || {};
+  if(cpVeh === null) cpVeh = c.vehicle || "";
+  $("app").innerHTML = `<h2>👤 Profil</h2>
+    <div class="tx-note" style="margin:0 0 12px">Mijoz sizni shu ma'lumotlar bilan ko'radi: ism, telefon va transport turi. Xaritada ham mashina yoki skuter belgisi chiqadi.</div>
+    <div class="box col">
+      <input id="cp-name" placeholder="Ismingiz" value="${esc(c.name || "")}">
+      <input id="cp-phone" inputmode="tel" placeholder="Telefon raqamingiz (+998...)" value="${esc(c.phone || "")}">
+      <b>Transport</b>
+      <div class="veh">
+        <button data-v="car" class="${cpVeh === "car" ? "on" : ""}" onclick="setVeh('car')"><i>🚗</i>Mashina</button>
+        <button data-v="scooter" class="${cpVeh === "scooter" ? "on" : ""}" onclick="setVeh('scooter')"><i>🛵</i>Skuter</button>
+      </div>
+      <button class="cart static" onclick="saveCprof()">Saqlash</button>
+    </div>`;
+}
+function setVeh(v){
+  cpVeh = v;
+  document.querySelectorAll(".veh button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+}
+const saveCprof = guard(async () => {
+  data.courier = await call("profile", {name: $("cp-name").value, phone: $("cp-phone").value, vehicle: cpVeh});
+  tg?.HapticFeedback?.notificationOccurred?.("success");
+  alert("✅ Saqlandi");
+  go("orders");
+});
+
+/* ---------- MIJOZ: kuryerni xaritada kuzatish ---------- */
+let tmap = null, tPins = {}, tTimer = null, tOrders = [], tNo = null, tFitted = false, tFitC = false;
+const vehIco = v => v === "car" ? "🚗" : "🛵";
+const vehTr = v => v === "car" ? tr("veh_car") : tr("veh_scooter");
+const speedKmh = v => v === "car" ? 28 : 22;
+async function trackTab(){
+  const token = ++mapToken;
+  clearInterval(tTimer);
+  $("app").innerHTML = `<h2>${tr("track")}</h2><div id="tinfo"></div><div id="tmap" class="dmap tmapbox"></div>
+    <button class="add wide" onclick="fitTrack()">🎯 ${tr("focus")}</button>`;
+  tFitted = tFitC = false;
+  tTimer = setInterval(loadTrack, 5000);
+  loadTrack();
+  try { await Y(); } catch(e) { const b = $("tmap"); if(b) b.textContent = tr("nomap"); return; }
+  if(token !== mapToken || !$("tmap")) return;
+  tmap = newMap("tmap", SHOP_APPROX, 14);
+  tPins = {};
+  shopMark(SHOP_APPROX).addTo(tmap);
+  drawTrack();
+}
+async function loadTrack(){
+  let res;
+  try { res = await call("track"); } catch(e) { return; }
+  if(tab !== "track" || role !== "client") return;
+  tOrders = res.orders;
+  if(!tOrders.some(o => o.no === tNo)) tNo = (tOrders.find(o => o.taken) || tOrders[0] || {}).no ?? null;
+  drawTrack();
+}
+function pickTrack(no){ tNo = no; tFitted = tFitC = false; drawTrack(); }
+function drawTrack(){
+  const box = $("tinfo");
+  if(!box) return;
+  const o = tOrders.find(x => x.no === tNo);
+  let h = "";
+  if(tOrders.length > 1) h += `<div class="tx-chips">${tOrders.map(x => `<button class="${x.no === tNo ? "on" : ""}" onclick="pickTrack(${x.no})">#${x.no}</button>`).join("")}</div>`;
+  if(!o) h += `<div class="box col"><b>🕒 ${tr("tr_none")}</b><p>${esc(SHOP.address)}</p></div>`;
+  else if(o.type === "Olib ketish") h += `<div class="box col"><b>🍳 ${tr("tr_cook")} · #${o.no}</b><p>${tr("shop")}: ${esc(SHOP.address)}</p></div>`;
+  else if(!o.taken || !o.courier) h += `<div class="box col"><b>🍳 ${tr("tr_cook")} · #${o.no}</b><p>${tr("tr_wait")}</p></div>`;
+  else {
+    const c = o.courier, d = o.lat != null && c.lat != null ? dist({lat: c.lat, lon: c.lon}, {lat: o.lat, lon: o.lon}) : null;
+    const mins = d != null ? Math.max(1, Math.round(d * 1.35 / 1000 / speedKmh(c.vehicle) * 60)) : null;
+    h += `<div class="box col"><div class="trk"><div class="trk-av">${vehIco(c.vehicle)}</div>
+        <div class="trk-main"><b>${esc(c.name)}</b><small>${vehTr(c.vehicle)} · ${tr("tr_way")}</small>
+          <small><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></small></div>
+        <a class="trk-call" href="tel:${esc(c.phone)}">📞</a></div>
+      <div class="trk-eta">${d != null ? `<b>≈ ${mins} ${tr("min")}</b><span>${fmtDist(d)} ${tr("away")}</span>` : `<span>${tr("nogps")}</span>`}</div></div>`;
+  }
+  box.innerHTML = h;
+  if(!tmap || !window.L) return;
+  const c = o && o.courier && o.courier.lat != null ? o.courier : null;
+  syncPin("home", o && o.lat != null ? [o.lat, o.lon] : null, {icon: "🏠", cap: tr("homepin"), cls: "home"});
+  syncPin("veh", c ? [c.lat, c.lon] : null, {icon: vehIco(c?.vehicle), cap: c?.name || tr("courier"), cls: "veh"});
+  if(!tFitted || (c && !tFitC)){ tFitted = true; if(c) tFitC = true; fitTrack(); }
+}
+function syncPin(key, coords, props){
+  const pin = tPins[key];
+  if(!coords){ if(pin){ tmap.removeLayer(pin); delete tPins[key]; } return; }
+  const sig = props.icon + "|" + props.cap;
+  if(!pin){
+    tPins[key] = L.marker(coords, {icon: vmIcon(props.icon, props.cap, props.cls), zIndexOffset: key === "veh" ? 800 : 0}).addTo(tmap);
+    tPins[key]._sig = sig;
+    return;
+  }
+  if(pin._sig !== sig){ pin.setIcon(vmIcon(props.icon, props.cap, props.cls)); pin._sig = sig; }
+  glide(pin, coords);
+}
+/* belgi bir nuqtadan ikkinchisiga silliq siljiydi */
+function glide(pin, to){
+  const p = pin.getLatLng(), from = [p.lat, p.lng];
+  if(Math.abs(from[0] - to[0]) < 1e-7 && Math.abs(from[1] - to[1]) < 1e-7) return;
+  const t0 = performance.now(), D = 1200, id = (pin._g = (pin._g || 0) + 1);
+  (function step(t){
+    if(pin._g !== id) return;
+    const k = Math.min(1, (t - t0) / D);
+    pin.setLatLng([from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k]);
+    if(k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+function fitTrack(){
+  if(!tmap || !window.L) return;
+  const pts = Object.values(tPins).map(p => p.getLatLng());
+  pts.push(L.latLng(SHOP.lat, SHOP.lon));
+  if(pts.length < 2) return tmap.setView(pts[0], 15);
+  tmap.fitBounds(L.latLngBounds(pts), {padding: [60, 60], maxZoom: 17});
+}
+
+/* ---------- MIJOZ: ilova ichidagi to'lov ---------- */
+let payData = null, pNo = null, pTimer = null, pPoll = null, pImg = null, pBusy = false, pOff = 0, pSeen = {};
+async function loadPay(){
+  try { payData = await call("payinfo"); pOff = payData.now * 1000 - Date.now(); } catch(e) { return null; }
+  return payData;
+}
+const activePay = () => payData?.orders.find(o => o.state === "pay" || o.state === "check");
+function payBanner(){
+  const a = activePay();
+  return a ? `<button class="pbanner" onclick="pNo=${a.no};go('pay')"><span>💳 ${tr("pay_banner")} #${a.no} · ${money(a.total)}</span><b>${tr("pay_go")} ›</b></button>` : "";
+}
+const leftSec = o => Math.max(0, Math.floor((o.deadline * 1000 - (Date.now() + pOff)) / 1000));
+const mmss = n => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
+async function payTab(){
+  clearInterval(pTimer); clearInterval(pPoll);
+  if(!payData){ $("app").innerHTML = `<h2>💳 ${tr("pay_title")}</h2><div class="box">${tr("loading")}</div>`; await loadPay(); if(tab !== "pay") return; }
+  drawPay();
+  pTimer = setInterval(tickPay, 1000);
+  pPoll = setInterval(pollPay, 4000);
+}
+function curPay(){ return payData?.orders.find(o => o.no === pNo) || activePay() || payData?.orders[0]; }
+function tickPay(){
+  const o = curPay(), e = $("ptime");
+  if(!o || !e || o.state !== "pay") return;
+  const n = leftSec(o);
+  e.textContent = n ? mmss(n) : tr("pay_exp");
+  e.parentElement.classList.toggle("low", n < 120);
+}
+async function pollPay(){
+  if(tab !== "pay" || pBusy) return;
+  const before = curPay()?.state;
+  await loadPay();
+  const o = curPay();
+  if(tab !== "pay" || !o) return;
+  if(o.state !== before){
+    drawPay();
+    if(o.state === "ok"){
+      tg?.HapticFeedback?.notificationOccurred?.("success");
+      setTimeout(() => { if(tab === "pay" && curPay()?.state === "ok") go("track"); }, 2200);
+    } else if(o.state === "no") tg?.HapticFeedback?.notificationOccurred?.("error");
+  }
+}
+function drawPay(){
+  const o = curPay();
+  if(!o){ $("app").innerHTML = `<h2>💳 ${tr("pay_title")}</h2><div class="box">${tr("pay_none")}</div><button class="cart static" onclick="go('home')">${tr("pay_menu")}</button>`; return; }
+  const head = `<h2>💳 ${tr("pay_title")} · #${o.no}</h2>`;
+  if(o.state === "ok"){
+    $("app").innerHTML = head + `<div class="pbox"><div class="big">✅</div><h3>${tr("pay_ok_t")}</h3><p>${tr("pay_ok_p")}</p>
+      <button class="cart static" onclick="go('track')">🛵 ${tr("track")}</button></div>`;
+  } else if(o.state === "no"){
+    $("app").innerHTML = head + `<div class="pbox"><div class="big">❌</div><h3>${tr("pay_no_t")}</h3><p>${tr("pay_no_p")}</p>
+      <button class="cart static" onclick="go('home')">${tr("pay_menu")}</button></div>`;
+  } else if(o.state === "check"){
+    $("app").innerHTML = head + `<div class="pbox"><div class="big spin">⏳</div><h3>${tr("pay_chk_t")}</h3><p>${tr("pay_chk_p")}</p>
+      <div class="pamt"><div><small>${tr("pay_amount")}</small><b>${money(o.total)}</b></div></div></div>`;
+  } else {
+    $("app").innerHTML = head + `
+      <div class="bank"><small>🏦 B4 Pizza Mario · ${tr("pay_card")}</small>
+        <div class="num">${esc(payData.card)}</div>
+        <div class="row"><div>${payData.holder ? `<small>${tr("pay_holder")}</small><div class="hold">${esc(payData.holder)}</div>` : ""}</div>
+          </div>
+        <button class="cpbtn" onclick="copyTxt('${payData.card.replace(/\D/g, "")}',this)">📋 ${tr("pay_copy_card")}</button></div>
+      <div class="pamt"><div><small>${tr("pay_amount")}</small><b>${money(o.total)}</b>
+          ${o.fee ? `<small>🍽 ${money(o.items_total)} + 🚚 ${money(o.fee)}</small>` : ""}</div>
+        <button class="cpy" onclick="copyTxt('${o.total}',this)">📋</button></div>
+      <div class="ptime"><span>⏳ ${tr("pay_left")}</span><b id="ptime">${leftSec(o) ? mmss(leftSec(o)) : tr("pay_exp")}</b></div>
+      <ol class="psteps"><li><i>1</i>${tr("pay_s1")}</li><li><i>2</i>${tr("pay_s2")}</li><li><i>3</i>${tr("pay_s3")}</li></ol>
+      <label class="pup" id="pup"><input type="file" accept="image/*" hidden onchange="pickReceipt(this)">
+        ${pImg ? `<img src="${pImg}" alt=""><span>${tr("pay_again")}</span>` : `<i>📸</i><span>${tr("pay_pick")}</span>`}</label>
+      <button class="cart static" id="psend" onclick="sendReceipt(${o.no})">🧾 ${tr("pay_send")}</button>
+      <button class="plink" onclick="cancelPay(${o.no})">${tr("pay_cancel")}</button>`;
+  }
+}
+async function copyTxt(t, btn){
+  try { await navigator.clipboard.writeText(t); }
+  catch(e) {
+    const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select();
+    try { document.execCommand("copy"); } catch(e2) {} a.remove();
+  }
+  tg?.HapticFeedback?.impactOccurred?.("light");
+  const old = btn.textContent; btn.textContent = "✓ " + tr("pay_copied"); setTimeout(() => btn.textContent = old, 1500);
+}
+function pickReceipt(inp){
+  const f = inp.files && inp.files[0];
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      pImg = c.toDataURL("image/jpeg", 0.82);
+      drawPay(); tickPay();
+    };
+    im.onerror = () => alert("Rasm o'qilmadi");
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+const sendReceipt = guard(async no => {
+  if(!pImg) return alert(tr("pay_wait_img"));
+  if(pBusy) return;
+  pBusy = true;
+  const b = $("psend"); if(b) b.disabled = true;
+  try {
+    await call("receipt", {no, image: pImg});
+    pImg = null;
+    tg?.HapticFeedback?.notificationOccurred?.("success");
+    await loadPay(); drawPay();
+  } finally { pBusy = false; if(b) b.disabled = false; }
+});
+const cancelPay = guard(async no => {
+  if(!confirm(tr("pay_cancel_q"))) return;
+  await call("cancelpay", {no});
+  pImg = null; await loadPay(); drawPay();
+});
+
+/* ---------- umumiy ---------- */
+function render(){ document.body.dataset.role = role; ({client, admin, courier})[role](); }
+function go(t){
+  closeFood(); killMaps(); tab = t; if(t === "profile") psub = ""; render(); scrollTo(0,0);
+  if(t === "report") loadReport();
+  if(t === "orders" || t === "track" || t === "map" || t === "gps") guard(refresh)(true);
+  if(t === "money" || t === "hist") loadHist();
+}
+guard(async () => {
+  try { data = await call("me"); }
+  catch(e) {
+    $("app").textContent = !tg?.initData
+      ? "Eski tugmadan ochildi. Botga /start yozing va xabar ostidagi \"Ilovani ochish\" tugmasini bosing."
+      : "Xato: " + e.message;
+    return;
+  }
+  data.stamp = Date.now(); role = data.role;
+  if(role === "client"){
+    await loadPay();
+    const a = activePay();
+    if(a){ pNo = a.no; tab = "pay"; }                                   // to'lanmagan buyurtma: to'lov ekrani
+    else if(new URLSearchParams(location.search).get("o")) tab = "track";   // bot xabaridagi "Kuryerni kuzatish" tugmasi
+    render(); return;
+  }
+  tab = role === "courier" && !courierReady() ? "cprof" : "orders"; render(); await refresh(true);
+  if(role === "courier") startTracking();
+  setInterval(() => refresh(false).catch(() => {}), 10000);
+  setInterval(drawToasts, 5000);
+})();
+</script>
+<script id="lottie-lib" async src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+<script type="application/json" id="lottie-data">{"ddd":0,"h":512,"w":512,"meta":{"g":"Lottie to TGS"},"layers":[{"ty":4,"st":7,"op":75,"ip":35,"ddd":0,"ks":{"a":{"a":0,"k":[-144.5,18.5,0],"ix":1},"s":{"a":0,"k":[100,100,100],"ix":6},"p":{"a":0,"k":[176,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":35},{"s":[100],"t":40}],"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[400,400],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":0,"ix":5},"c":{"a":0,"k":[1,1,1],"ix":3}},{"ty":"fl","c":{"a":0,"k":[0.2314,0.7412,0.3686],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":1},{"ty":4,"st":11,"op":74,"ip":24,"ddd":0,"ks":{"a":{"a":0,"k":[281.5,281.5,0],"ix":1},"s":{"a":1,"k":[{"o":{"x":1,"y":0},"i":{"x":0.667,"y":1},"s":[60,60,100],"t":32},{"s":[50,50,100],"t":42}],"ix":6},"p":{"a":1,"k":[{"o":{"x":1,"y":0},"i":{"x":0.667,"y":1},"s":[-27,256,0],"t":27,"ti":[-47.167,0,0],"to":[47.167,0,0]},{"s":[256,256,0],"t":40}],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":0,"k":100,"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"sh","d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[4.414,4.759],[0,0],[-9.442,8.859],[-8.859,-9.441],[0,0],[0,0],[-10.084,-8.098],[8.098,-10.084],[0.66,-0.647],[0,0],[6.526,-0.081]],"o":[[-6.49,-0.021],[0,0],[-8.859,-9.442],[9.441,-8.859],[0,0],[0,0],[8.098,-10.084],[10.084,8.098],[-0.578,0.721],[0,0],[-4.373,4.846],[0,0]],"v":[[-50.78,142.487],[-67.875,134.994],[-181.683,13.927],[-180.629,-19.21],[-147.494,-18.155],[-51.014,84.647],[145.926,-130.793],[178.847,-134.389],[182.443,-101.468],[180.584,-99.414],[-33.451,134.76],[-50.546,142.487]]},"ix":2}},{"ty":"fl","c":{"a":0,"k":[1,1,1],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[281.222,279.539],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":2,"tp":1},{"ty":4,"st":7,"op":94,"ip":35,"ddd":0,"ks":{"a":{"a":0,"k":[-64.5,18.5,0],"ix":1},"s":{"a":1,"k":[{"o":{"x":0.93,"y":0},"i":{"x":0.667,"y":1},"s":[95,95,100],"t":35},{"o":{"x":0.333,"y":0},"i":{"x":0.215,"y":1},"s":[105,105,100],"t":40},{"s":[100,100,100],"t":48}],"ix":6},"p":{"a":0,"k":[256,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":35},{"s":[100],"t":40}],"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[400,400],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":0,"ix":5},"c":{"a":0,"k":[1,1,1],"ix":3}},{"ty":"fl","c":{"a":0,"k":[0.2314,0.7412,0.3686],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":3},{"ty":4,"st":0,"op":89,"ip":0,"ddd":0,"ks":{"a":{"a":0,"k":[-64.5,18.5,0],"ix":1},"s":{"a":0,"k":[100,100,100],"ix":6},"p":{"a":0,"k":[256,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":0,"k":100,"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[400,400],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":0,"ix":5},"c":{"a":0,"k":[1,1,1],"ix":3}},{"ty":"fl","c":{"a":0,"k":[0.898,0.2235,0.2078],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":4},{"ty":4,"st":0,"op":89,"ip":0,"ddd":0,"ks":{"a":{"a":0,"k":[-64.5,18.5,0],"ix":1},"s":{"a":0,"k":[100,100,100],"ix":6},"p":{"a":0,"k":[256,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":0,"k":100,"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[400,400],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":0,"ix":5},"c":{"a":0,"k":[1,1,1],"ix":3}},{"ty":"fl","c":{"a":0,"k":[0.898,0.2235,0.2078],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":5},{"ty":4,"st":0,"op":89,"ip":0,"ddd":0,"ks":{"a":{"a":0,"k":[-64.5,18.5,0],"ix":1},"s":{"a":0,"k":[100,100,100],"ix":6},"p":{"a":0,"k":[256,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":0,"k":100,"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[400,400],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":0,"ix":5},"c":{"a":0,"k":[1,1,1],"ix":3}},{"ty":"fl","c":{"a":0,"k":[0.898,0.2235,0.2078],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":6},{"ty":4,"st":55,"op":109,"ip":0,"ddd":0,"ks":{"a":{"a":0,"k":[186.272,454.693,0],"ix":1},"s":{"a":0,"k":[38,38,100],"ix":6},"p":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.313,"y":1},"s":[215.098,329.098,0],"t":28,"ti":[-50.5,0,0],"to":[50.5,0,0]},{"s":[518.098,329.098,0],"t":40}],"ix":2},"r":{"a":1,"k":[{"o":{"x":0.803,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":21},{"s":[-8],"t":32}],"ix":10},"o":{"a":0,"k":100,"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"sh","d":1,"ks":{"a":0,"k":{"c":true,"i":[[-19.4,0],[0,-19.4],[19.4,0],[0,19.4]],"o":[[19.4,0],[0,19.4],[-19.4,0],[0,-19.4]],"v":[[0,-35.126],[35.126,0],[0,35.126],[-35.126,0]]},"ix":2}},{"ty":"fl","c":{"a":0,"k":[1,1,1],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[417.24,456.639],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"gr","it":[{"ty":"sh","d":1,"ks":{"a":0,"k":{"c":true,"i":[[-19.4,0],[0,-19.399],[19.4,0],[0,19.4]],"o":[[19.4,0],[0,19.4],[-19.4,0],[0,-19.399]],"v":[[0,-35.126],[35.126,0],[0,35.126],[-35.126,0]]},"ix":2}},{"ty":"fl","c":{"a":0,"k":[1,1,1],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[183.066,456.646],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"gr","it":[{"ty":"sh","d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]],"v":[[108.905,105.378],[-69.536,105.378],[-107.706,-35.126],[179.157,-35.126]]},"ix":2}},{"ty":"sh","d":1,"ks":{"a":0,"k":{"c":true,"i":[[8.078,13.467],[16.464,0.265],[0,0],[0,0],[10.886,-0.373],[0,0],[0,-12.933],[-12.933,0],[0,0],[0,0],[-10.886,0.373],[0,0],[-3.968,7.875],[0,0]],"o":[[-8.231,-14.261],[0,0],[0,0],[-2.825,-10.52],[0,0],[-12.933,0],[0,12.933],[0,0],[0,0],[2.826,10.519],[0,0],[8.818,-0.027],[0,0],[6.762,-14.173]],"v":[[218.967,-58.544],[179.157,-81.961],[-120.585,-81.961],[-134.168,-134.884],[-157.585,-152.213],[-204.42,-152.213],[-227.837,-128.796],[-204.42,-105.379],[-175.382,-105.379],[-110.75,134.884],[-87.333,152.213],[123.424,152.213],[144.265,139.333],[221.074,-14.285]]},"ix":2}},{"ty":"fl","c":{"a":0,"k":[1,1,1],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[282.107,222.472],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":7,"tp":6},{"ty":4,"st":0,"op":40,"ip":0,"ddd":0,"ks":{"a":{"a":0,"k":[-64.5,18.5,0],"ix":1},"s":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[100,100,100],"t":35},{"s":[90,90,100],"t":40}],"ix":6},"p":{"a":0,"k":[256,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[100],"t":35},{"s":[0],"t":40}],"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[400,400],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":0,"ix":5},"c":{"a":0,"k":[1,1,1],"ix":3}},{"ty":"fl","c":{"a":0,"k":[1,0.6196,0.3373],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]}],"ind":8},{"ty":4,"st":0,"op":40,"ip":0,"ddd":0,"ks":{"a":{"a":0,"k":[-64.5,18.5,0],"ix":1},"s":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[86,86,100],"t":35},{"s":[76,76,100],"t":40}],"ix":6},"p":{"a":0,"k":[256,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[100],"t":35},{"s":[0],"t":40}],"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[512,512],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":47,"ix":5},"c":{"a":0,"k":[1,0.6196,0.3373],"ix":3}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tm","e":{"a":1,"k":[{"o":{"x":1,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":0},{"s":[100],"t":20}],"ix":2},"o":{"a":0,"k":0,"ix":3},"s":{"a":0,"k":0,"ix":1},"m":1}],"ind":9},{"ty":4,"st":0,"op":40,"ip":0,"ddd":0,"ks":{"a":{"a":0,"k":[-64.5,18.5,0],"ix":1},"s":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[86,86,100],"t":35},{"s":[76,76,100],"t":40}],"ix":6},"p":{"a":0,"k":[256,256,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"o":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[30],"t":35},{"s":[0],"t":40}],"ix":11}},"shapes":[{"ty":"gr","it":[{"ty":"el","d":1,"p":{"a":0,"k":[0,0],"ix":3},"s":{"a":0,"k":[512,512],"ix":2}},{"ty":"st","lc":1,"lj":1,"ml":4,"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":47,"ix":5},"c":{"a":0,"k":[1,0.6196,0.3373],"ix":3}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"p":{"a":0,"k":[-64.5,18.5],"ix":2},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tm","e":{"a":0,"k":100,"ix":2},"o":{"a":0,"k":0,"ix":3},"s":{"a":0,"k":0,"ix":1},"m":1}],"ind":10}],"v":"5.7.0","fr":60,"op":75,"ip":0,"assets":[],"tgs":1}</script>
+<script>
+function playLottie(el, done){
+  if(!window.lottie || !el) return false;
+  try{
+    const a = lottie.loadAnimation({container: el, renderer: "svg", loop: false, autoplay: true,
+      animationData: JSON.parse(document.getElementById("lottie-data").textContent)});
+    if(done) a.addEventListener("complete", done);
+    el.classList.add("ok");
+    return true;
+  }catch(e){ return false; }
+}
+function showDone(no){
+  return new Promise(resolve => {
+    const el = document.createElement("div");
+    el.id = "done";
+    el.innerHTML = `<div id="dn-anim"></div><h3>${tr("doneTitle")}</h3>
+      <p>${tr("doneText")}</p>
+      <button class="cart static">${tr("ok")}</button>`;
+    document.body.appendChild(el);
+    const box = el.querySelector("#dn-anim");
+    if(!playLottie(box)) box.textContent = "✅";
+    let closed = false;
+    const close = () => { if(closed) return; closed = true; el.remove(); resolve(); };
+    el.querySelector("button").onclick = close;
+    setTimeout(close, 7000);
+  });
+}
+(function(){
+  const sp = document.getElementById("splash");
+  if(!sp) return;
+  let gone = false;
+  const hide = () => { if(gone) return; gone = true; sp.classList.add("out"); setTimeout(() => sp.remove(), 700); };
+  const start = () => { if(!playLottie(document.getElementById("sp-anim"), () => setTimeout(hide, 800))) setTimeout(hide, 1400); };
+  if(window.lottie) start();
+  else {
+    const tag = document.getElementById("lottie-lib");
+    tag.addEventListener("load", start);
+    tag.addEventListener("error", () => setTimeout(hide, 1200));
+  }
+  setTimeout(hide, 4000);
+})();
+</script>
+<script>
+/* Qor effekti: kristall va dumaloq parchalar (oq fonda ko'rinishi uchun havorang) */
+(function(){
+  const canvas = document.getElementById("snow-canvas");
+  const ctx = canvas && canvas.getContext("2d");
+  if(!ctx) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  let width, height;
+  const size = () => {
+    width = innerWidth; height = innerHeight;
+    canvas.width = width * dpr; canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  size();
+  addEventListener("resize", size);
+  const make = randomY => {
+    const crystal = Math.random() > 0.35;
+    return {
+      x: Math.random() * width, y: randomY ? Math.random() * height : -15,
+      size: crystal ? Math.random() * 3 + 3 : Math.random() * 1.6 + 1.2,
+      speedY: Math.random() * 0.65 + 0.35,
+      swayAmp: Math.random() * 0.7 + 0.2, swayFreq: Math.random() * 0.02 + 0.01,
+      angle: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 0.02,
+      opacity: Math.random() * 0.4 + 0.5, crystal, phase: Math.random() * Math.PI * 2
+    };
+  };
+  const flakes = Array.from({length: Math.max(20, Math.min(42, Math.floor(width / 9)))}, () => make(true));
+  function crystal(x, y, r, angle, op){
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    ctx.strokeStyle = `rgba(100,165,235,${op})`; ctx.lineWidth = 1.2; ctx.lineCap = "round";
+    for(let i = 0; i < 6; i++){
+      ctx.rotate(Math.PI / 3); ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+      ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.3, -r * 0.8);
+      ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.3, -r * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  (function draw(){
+    requestAnimationFrame(draw);
+    if(document.hidden) return;
+    ctx.clearRect(0, 0, width, height);
+    flakes.forEach((f, i) => {
+      f.phase += f.swayFreq; f.y += f.speedY; f.x += Math.sin(f.phase) * f.swayAmp; f.angle += f.spin;
+      if(f.crystal) crystal(f.x, f.y, f.size, f.angle, f.opacity);
+      else { ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.fillStyle = `rgba(150,195,240,${f.opacity})`; ctx.fill(); }
+      if(f.y > height + 15) flakes[i] = make(false);
+      if(f.x > width + 15) f.x = -15;
+      if(f.x < -15) f.x = width + 15;
+    });
+  })();
+})();
+
+/* Tugma bosilganda muz uchqunlari */
+document.addEventListener("pointerdown", e => {
+  if(!e.target.closest("button, a.add")) return;
+  const marks = ["❄️", "✦", "•"];
+  for(let i = 0; i < 6; i++){
+    const spark = document.createElement("span");
+    spark.className = "ice-spark";
+    spark.textContent = marks[i % 3];
+    spark.style.left = e.clientX + "px"; spark.style.top = e.clientY + "px";
+    const a = (Math.PI * 2 * i) / 6 + Math.random() * 0.5, d = 24 + Math.random() * 24;
+    spark.style.setProperty("--tx", Math.cos(a) * d + "px");
+    spark.style.setProperty("--ty", Math.sin(a) * d + "px");
+    document.body.appendChild(spark);
+    setTimeout(() => spark.remove(), 650);
+  }
+});
+</script>
+<script>
+/* Telefon tugmasi: avval to'g'ridan-to'g'ri qo'ng'iroq (tel:) sinab ko'riladi.
+   Telegram uni bloklasa (ilova fonga o'tmasa), kontakt kartasi botga yuboriladi va bosib qo'ng'iroq qilinadi. */
+function flash(html){
+  const box = $("toasts"), el = document.createElement("div");
+  el.className = "toast take";
+  el.innerHTML = html + `<button onclick="this.parentNode.remove()">✕</button>`;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 8000);
+}
+const FLASH_OPEN = {uz:"Botga o'tish", ru:"Перейти в бот", en:"Open the bot"};
+const FLASH_SENT = {uz:"📇 Kontakt botga yuborildi. Botni ochib, raqamni bosing.",
+  ru:"📇 Контакт отправлен в бот. Откройте бот и нажмите на номер.", en:"📇 Contact sent to the bot. Open the bot and tap the number."};
+function callNumber(num){
+  let left = false;
+  const mark = () => { if(document.hidden) left = true; };
+  const blur = () => { left = true; };
+  document.addEventListener("visibilitychange", mark);
+  addEventListener("blur", blur);
+  location.href = "tel:" + num;
+  setTimeout(async () => {
+    document.removeEventListener("visibilitychange", mark);
+    removeEventListener("blur", blur);
+    if(left) return;   // telefon qo'ng'iroq oynasini ochdi
+    try {
+      await call("contact", {phone: num});
+      flash(`<b>${FLASH_SENT[lang] || FLASH_SENT.uz}</b><br><a href="#" onclick="tg?.close?.();return false">${FLASH_OPEN[lang] || FLASH_OPEN.uz} ›</a>`);
+    } catch(e) { alert(e.message); }
+  }, 1200);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="tel:"]');
+  if(!a) return;
+  e.preventDefault();
+  const num = a.getAttribute("href").slice(4).replace(/[^\d+]/g, "");
+  if(num.replace(/\D/g, "").length < 5) return alert("Telefon raqami yo'q");
+  tg?.HapticFeedback?.impactOccurred?.("medium");
+  callNumber(num);
+});
+</script>
+</body>
+</html>

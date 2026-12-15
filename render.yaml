@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: pizza-mario
+    runtime: python
+    plan: starter            # $7/oy: free reja 15 daqiqada uxlab qoladi va bot to'xtaydi
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /var/data   # bazaning doimiy joyi (1 GB = $0.25/oy)
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_ID
+        sync: false
+      - key: CARD_NUMBER
+        sync: false
+      - key: CARD_HOLDER
+        sync: false
