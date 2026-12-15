@@ -267,6 +267,22 @@ option{color:#000}
   background:linear-gradient(135deg,#f0353b,#c8161d);color:#fff;font-weight:800;box-shadow:0 10px 24px #c8161d4d}
 .pbanner span{flex:1}
 .plink{display:block;margin:6px auto 0;background:none;border:none;color:var(--mute);text-decoration:underline;font-size:13px}
+
+/* To'lov usuli: naqd / karta */
+.paym{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.paym button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:16px;
+  background:var(--surf);border:2px solid var(--line);font-weight:600}
+.paym button i{font-style:normal;font-size:30px}
+.paym button.on{border-color:var(--red);background:#E5393524;color:var(--red)}
+
+/* Kuryer yetib keldi paneli */
+#arrived{position:fixed;inset:0;z-index:160;background:var(--cream);color:#111318;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;animation:fade .2s ease-out}
+#arrived h3{font-size:24px;color:var(--red)}#arrived p{color:#6B7280;max-width:300px}
+#arrived .arr-ico{font-size:84px;animation:pulse 1s infinite}
+#arrived .box{width:100%;max-width:300px;text-align:center;display:block;color:#111318;background:#fff}
+#arrived button{max-width:280px}
+.arrbar{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--ok);color:#fff;font-weight:700;text-align:center}
 </style>
 </head>
 <body>
@@ -285,7 +301,7 @@ document.addEventListener("click", e => { if(e.target.closest("button") && tg?.i
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = n => Number(n).toLocaleString("ru-RU") + " " + (!role || role === "client" ? tr("som") : "so'm");
-let data, role, tab = "home", cat, cart = {}, chosen = {}, geo = null, order_form = {type:"Yetkazib berish", comment:"", address:""};
+let data, role, tab = "home", cat, cart = {}, chosen = {}, geo = null, order_form = {type:"Yetkazib berish", comment:"", address:"", pay:"card"};
 let pick = {}, orders = [], info = null, edit = null, photo = null, last = "";
 const ARRIVE = 150;
 
@@ -371,6 +387,19 @@ Object.assign(T.en, {paycard:"Card transfer",nocard:"Card details are not set up
 Object.assign(T.uz, {st_wait:"To'lov tekshirilmoqda"});
 Object.assign(T.ru, {st_wait:"Проверка оплаты"});
 Object.assign(T.en, {st_wait:"Checking payment"});
+/* To'lov usuli va "kuryer yetib keldi" */
+Object.assign(T.uz, {pay_method:"To'lov usuli",pay_cash:"Naqd pul",pay_card_opt:"Karta orqali",
+  cash_note:"Naqd pulni kuryerga (yoki pitsaxonada) topshirasiz.",cashDoneTitle:"Buyurtma qabul qilindi!",
+  cashDoneText:"Admin tasdiqlagach buyurtma yo'lga chiqadi. Kuryerni 🛵 Kuzatuv bo'limida ko'rasiz.",
+  arr_title:"Kuryer yetib keldi!",arr_text:"Dostavka manzilingizga yetib keldi. Iltimos, chiqib buyurtmani qabul qiling.",arr_ok:"Tushunarli"});
+Object.assign(T.ru, {pay_method:"Способ оплаты",pay_cash:"Наличные",pay_card_opt:"Картой",
+  cash_note:"Наличные отдаёте курьеру (или в пиццерии).",cashDoneTitle:"Заказ принят!",
+  cashDoneText:"После подтверждения админом заказ отправится в доставку. Курьера увидите в разделе 🛵 Отслеживание.",
+  arr_title:"Курьер прибыл!",arr_text:"Курьер приехал по вашему адресу. Пожалуйста, выйдите и заберите заказ.",arr_ok:"Понятно"});
+Object.assign(T.en, {pay_method:"Payment method",pay_cash:"Cash",pay_card_opt:"By card",
+  cash_note:"You pay cash to the courier (or at the pizzeria).",cashDoneTitle:"Order received!",
+  cashDoneText:"Once the admin confirms, your order goes out for delivery. Track the courier in 🛵 Tracking.",
+  arr_title:"Courier has arrived!",arr_text:"The courier is at your address. Please come out and pick up your order.",arr_ok:"Got it"});
 function loadLang(){
   try { const s = localStorage.getItem("lang"); if(T[s]) return s; } catch(e) {}
   const code = tg?.initDataUnsafe?.user?.language_code || navigator.language || "";
@@ -431,7 +460,8 @@ function profile(){
   } else if(psub === "orders"){
     body = myOrders === null ? `<div class="pcard">${tr("loading")}</div>`
       : myOrders.length ? myOrders.map(o => {
-          const st = o.done === 2 ? ["❌", tr("st_cancel")] : o.done ? ["✅", tr("st_done")] : o.taken ? ["🛵", tr("st_way")] : !o.approved ? ["⏳", tr("st_wait")] : ["🕒", tr("st_new")];
+          const st = o.done === 2 ? ["❌", tr("st_cancel")] : o.done ? ["✅", tr("st_done")] : o.taken ? ["🛵", tr("st_way")]
+            : !o.approved ? (o.pay === "cash" ? ["🕒", tr("st_new")] : ["⏳", tr("st_wait")]) : ["🕒", tr("st_new")];
           const when = o.created ? new Date(o.created * 1000).toLocaleString(lang === "uz" ? "ru-RU" : lang) : "";
           return `<div class="pcard"><b>#${o.no}</b> · <span class="pstat">${st[0]} ${st[1]}</span><br>
             <small>${when}</small><br>${o.items.map(esc).join("<br>")}<br><b>${money(o.total)}</b></div>`;
@@ -486,7 +516,8 @@ const stepper = key => `<div class="qty pop"><button onclick="change('${key}',-1
 
 /* ---------- Dostavka narxi va to'lov ---------- */
 const BASE_KM = 5, BASE_FEE = 4000, KM_FEE = 500;
-const payOf = () => "card";
+const payOf = () => order_form.pay;
+function setPay(p){ order_form.pay = p; render(); }
 function deliveryInfo(){
   if(order_form.type === "Olib ketish" || !geo) return null;
   const km = Math.round(dist({lat: SHOP.lat, lon: SHOP.lon}, geo) / 100) / 10;
@@ -563,7 +594,13 @@ function client(){
         <button class="add" onclick="locate()">📍 ${tr("locate")}</button></div>
       <input id="addr" placeholder="${esc(tr("addr"))}" value="${esc(order_form.address)}" oninput="order_form.address=this.value;addrAuto=false">`}
       <textarea maxlength="300" rows="3" placeholder="${esc(tr("comment"))}" oninput="order_form.comment=this.value">${esc(order_form.comment)}</textarea>
-      ${data.card ? `<p><small>💳 ${tr("paycard")}</small></p>` : `<div class="tx-warn">⚠️ ${tr("nocard")}</div>`}
+      <p><b>💰 ${tr("pay_method")}</b></p>
+      <div class="paym">
+        <button class="${order_form.pay==="cash"?"on":""}" onclick="setPay('cash')"><i>💵</i>${tr("pay_cash")}</button>
+        <button class="${order_form.pay==="card"?"on":""}" onclick="setPay('card')"><i>💳</i>${tr("pay_card_opt")}</button>
+      </div>
+      ${order_form.pay==="cash" ? `<p><small>💵 ${tr("cash_note")}</small></p>`
+        : data.card ? `<p><small>💳 ${tr("paycard")}</small></p>` : `<div class="tx-warn">⚠️ ${tr("nocard")}</div>`}
       <div class="box col" id="sum">${sumHtml()}</div>
       <button id="sendbtn" class="cart static" onclick="send()">${payLabel()}</button>`;
   } else if(tab === "track"){
@@ -714,7 +751,7 @@ let sending = false;
 const send = guard(async () => {
   if(sending) return;
   if(!total()) return alert(tr("emptyAlert"));
-  if(!data.card) return alert(tr("nocard"));
+  if(payOf() === "card" && !data.card) return alert(tr("nocard"));
   const delivery = order_form.type === "Yetkazib berish";
   if(delivery && !geo) return alert(tr("needPoint"));
   sending = true;
@@ -723,8 +760,8 @@ const send = guard(async () => {
       geo: delivery ? geo : null, address: delivery ? order_form.address : ""});
     cart = {}; order_form.comment = "";
     tg?.HapticFeedback?.notificationOccurred?.("success");
-    payData = null; pNo = r.no; pImg = null;
-    go("pay");
+    if(payOf() === "cash"){ await showDone(r.no, "cash"); go("track"); }
+    else { payData = null; pNo = r.no; pImg = null; go("pay"); }
   } finally { sending = false; }
 });
 /* Aniq lokatsiya: Telegram LocationManager, keyin GPS bir necha soniya kuzatiladi va eng aniq nuqta olinadi */
@@ -1227,10 +1264,13 @@ function taxiCard(o){
   const home = o.lat != null ? {lat: o.lat, lon: o.lon} : null;
   const shopKm = home && SHOP.lat != null ? fmtDist(dist({lat: SHOP.lat, lon: SHOP.lon}, home)) : "";
   const meKm = home && myPos ? fmtDist(dist(myPos, home)) : "";
+  /* «Yetib keldim»: mijozga xabar (150 m ga yaqinlashsa o'zi ham ketadi) */
+  const arrive = taken && home ? (o.arrived ? `<div class="tx-note">✅ Mijozga xabar berildi</div>`
+    : `<button class="tx-cta" onclick="act('arrive',${o.no})">📍 Yetib keldim: mijozga xabar berish</button>`) : "";
   let action;
   if(!taken) action = `<button class="tx-cta" onclick="takeOrder(${o.no})">🛵 Zakazni olish</button>`;
-  else if(ready) action = `<button class="tx-cta ok" onclick="act('done',${o.no})">✅ Yetkazildi</button>`;
-  else action = `<div class="lock tx-lock">🔒 «Yetkazildi» tugmasi manzilga yetganingizda chiqadi (${meKm ? meKm + " qoldi" : "lokatsiyangiz kutilmoqda..."})</div>`;
+  else if(ready) action = arrive + `<button class="tx-cta ok" onclick="act('done',${o.no})">✅ Yetkazildi</button>`;
+  else action = arrive + `<div class="lock tx-lock">🔒 «Yetkazildi» tugmasi manzilga yetganingizda chiqadi (${meKm ? meKm + " qoldi" : "lokatsiyangiz kutilmoqda..."})</div>`;
   return `<div class="tx ${taken ? "go" : "new"}">
     <div class="tx-top"><span class="tx-no">#${o.no}</span><span class="tx-pill">${taken ? "YO'LDA" : "YANGI"}</span>
       <span class="tx-price">${money(o.total)}</span></div>
@@ -1312,6 +1352,7 @@ async function loadTrack(){
   try { res = await call("track"); } catch(e) { return; }
   if(tab !== "track" || role !== "client") return;
   tOrders = res.orders;
+  tOrders.filter(o => o.arrived).forEach(showArrived);
   if(!tOrders.some(o => o.no === tNo)) tNo = (tOrders.find(o => o.taken) || tOrders[0] || {}).no ?? null;
   drawTrack();
 }
@@ -1332,7 +1373,8 @@ function drawTrack(){
         <div class="trk-main"><b>${esc(c.name)}</b><small>${vehTr(c.vehicle)} · ${tr("tr_way")}</small>
           <small><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></small></div>
         <a class="trk-call" href="tel:${esc(c.phone)}">📞</a></div>
-      <div class="trk-eta">${d != null ? `<b>≈ ${mins} ${tr("min")}</b><span>${fmtDist(d)} ${tr("away")}</span>` : `<span>${tr("nogps")}</span>`}</div></div>`;
+      <div class="trk-eta">${d != null ? `<b>≈ ${mins} ${tr("min")}</b><span>${fmtDist(d)} ${tr("away")}</span>` : `<span>${tr("nogps")}</span>`}</div>
+      ${o.arrived ? `<div class="arrbar">🛵 ${tr("arr_title")}</div>` : ""}</div>`;
   }
   box.innerHTML = h;
   if(!tmap || !window.L) return;
@@ -1371,6 +1413,26 @@ function fitTrack(){
   pts.push(L.latLng(SHOP.lat, SHOP.lon));
   if(pts.length < 2) return tmap.setView(pts[0], 15);
   tmap.fitBounds(L.latLngBounds(pts), {padding: [60, 60], maxZoom: 17});
+}
+
+/* ---------- MIJOZ: kuryer yetib keldi paneli (istalgan bo'limda chiqadi) ---------- */
+const arrSeen = new Set();
+function showArrived(o){
+  if(arrSeen.has(o.no) || $("arrived")) return;
+  arrSeen.add(o.no);
+  const c = o.courier || {};
+  const el = document.createElement("div");
+  el.id = "arrived";
+  el.innerHTML = `<div class="arr-ico">🛵</div><h3>${tr("arr_title")} #${o.no}</h3><p>${tr("arr_text")}</p>
+    ${c.name ? `<div class="box col"><b>${esc(c.name)}</b><br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>` : ""}
+    <button class="cart static">${tr("arr_ok")}</button>`;
+  el.querySelector("button").onclick = () => el.remove();
+  document.body.appendChild(el);
+  tg?.HapticFeedback?.notificationOccurred?.("success");
+}
+async function watchArrival(){
+  if(role !== "client") return;
+  try { (await call("track")).orders.filter(o => o.arrived).forEach(showArrived); } catch(e) {}
 }
 
 /* ---------- MIJOZ: ilova ichidagi to'lov ---------- */
@@ -1513,6 +1575,7 @@ guard(async () => {
     const a = activePay();
     if(a){ pNo = a.no; tab = "pay"; }                                   // to'lanmagan buyurtma: to'lov ekrani
     else if(new URLSearchParams(location.search).get("o")) tab = "track";   // bot xabaridagi "Kuryerni kuzatish" tugmasi
+    setInterval(watchArrival, 8000);                                    // kuryer yetib kelganda panel chiqadi
     render(); return;
   }
   tab = role === "courier" && !courierReady() ? "cprof" : "orders"; render(); await refresh(true);
@@ -1534,13 +1597,14 @@ function playLottie(el, done){
     return true;
   }catch(e){ return false; }
 }
-function showDone(no){
+function showDone(no, kind){
   return new Promise(resolve => {
     const el = document.createElement("div");
     el.id = "done";
-    el.innerHTML = `<div id="dn-anim"></div><h3>${tr("doneTitle")}</h3>
-      <p>${tr("doneText")}</p>
-      <button class="cart static">${tr("ok")}</button>`;
+    const cash = kind === "cash";
+    el.innerHTML = `<div id="dn-anim"></div><h3>${tr(cash ? "cashDoneTitle" : "doneTitle")}</h3>
+      <p>${tr(cash ? "cashDoneText" : "doneText")}</p>
+      <button class="cart static">${tr(cash ? "arr_ok" : "ok")}</button>`;
     document.body.appendChild(el);
     const box = el.querySelector("#dn-anim");
     if(!playLottie(box)) box.textContent = "✅";

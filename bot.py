@@ -52,6 +52,7 @@ SHOP_ADDRESS = "Farg'ona viloyati, Yozyovon tumani, Al-Farg'oniy ko'chasi, 61"
 SHOP_LAT, SHOP_LON = 40.658362, 71.742557
 BASE_KM, BASE_FEE, KM_FEE = 5, 4000, 500  # 5 km gacha 4000 so'm, undan keyin har boshlangan km uchun +500
 ARRIVE_M = 200  # "Yetkazildi" tugmasi uchun manzilgacha masofa (metr)
+NEAR_M = 150  # kuryer shu masofaga yaqinlashsa, mijozga "yetib keldi" xabari ketadi
 VEHICLES = {"car": "🚗 Mashina", "scooter": "🛵 Skuter"}
 
 QUOTES = [
@@ -134,7 +135,8 @@ for table, column in (("zakaz", "address TEXT"), ("zakaz", "done_at INTEGER"), (
                       ("zakaz", "fee INTEGER DEFAULT 0"), ("zakaz", "approved INTEGER DEFAULT 0"),
                       ("zakaz", "pay TEXT"), ("zakaz", "paid INTEGER DEFAULT 0"),
                       ("zakaz", "receipt TEXT"), ("zakaz", "receipt_at INTEGER"),
-                      ("zakaz", "proof TEXT"), ("zakaz", "proof_at INTEGER"), ("zakaz", "late_notice INTEGER DEFAULT 0")):
+                      ("zakaz", "proof TEXT"), ("zakaz", "proof_at INTEGER"), ("zakaz", "late_notice INTEGER DEFAULT 0"),
+                      ("zakaz", "arrived INTEGER DEFAULT 0")):
     with suppress(sqlite3.OperationalError):
         db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
 for column in ("lat REAL", "lon REAL", "live INTEGER DEFAULT 0", "seen INTEGER"):
@@ -211,11 +213,18 @@ def app_button(text="🍕 Ilovani ochish", order=None):
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url))]])
 
 
+def parse_phone(text):
+    """Qo'lda yozilgan raqamni +998XXXXXXXXX ko'rinishiga keltiradi. Noto'g'ri bo'lsa None."""
+    d = re.sub(r"\D", "", text or "")
+    if len(d) == 9:
+        d = "998" + d
+    return "+" + d if len(d) == 12 and d.startswith("998") else None
+
+
 async def ask_phone(message: Message, state: FSMContext):
     await state.set_state(Reg.phone)
-    keyboard = ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="📱 Raqamimni yuborish", request_contact=True)]], resize_keyboard=True)
-    await message.answer("Ro'yxatdan o'tish uchun raqamingizni yuboring.", reply_markup=keyboard)
+    await message.answer("Ro'yxatdan o'tish uchun telefon raqamingizni yozib yuboring.\n"
+                         "Masalan: +998901234567 yoki 901234567", reply_markup=ReplyKeyboardRemove())
 
 
 @dp.message(Command("id"))
@@ -242,14 +251,15 @@ async def register_again(message: Message, state: FSMContext):
     await ask_phone(message, state)
 
 
-@dp.message(Reg.phone, F.contact)
+@dp.message(Reg.phone, F.text, ~F.text.startswith("/"))
 async def got_phone(message: Message, state: FSMContext):
-    if message.contact.user_id != message.from_user.id:
-        await message.answer("Iltimos, o'z raqamingizni tugma orqali yuboring.")
+    phone = parse_phone(message.text)
+    if not phone:
+        await message.answer("❌ Raqam noto'g'ri. Masalan: +998901234567 yoki 901234567")
         return
-    await state.update_data(phone="+" + message.contact.phone_number.lstrip("+"))
+    await state.update_data(phone=phone)
     await state.set_state(Reg.name)
-    await message.answer("✅ Raqam tasdiqlandi. Ismingizni yozing:", reply_markup=ReplyKeyboardRemove())
+    await message.answer("✅ Raqam qabul qilindi. Ismingizni yozing:")
 
 
 @dp.message(Reg.name, F.text, ~F.text.startswith("/"))
@@ -665,7 +675,7 @@ async def approve_order(bot, no):
         await notify(bot, order["user_id"], f"{ok}(#{no})\nTayyorlanmoqda, pitsaxonadan olib ketishingiz mumkin.", None)
         return
     # Faqat tasdiqlangandan keyin kuryerlarga boradi
-    run("UPDATE zakaz SET sent = 1, taken = 0, courier = NULL WHERE no = ?", no)
+    run("UPDATE zakaz SET sent = 1, taken = 0, courier = NULL, arrived = 0 WHERE no = ?", no)
     await notify(bot, order["user_id"],
                  f"{ok}(#{no})\nKuryer qidirilmoqda, yo'lga chiqqach xabar beramiz.", "🛵 Kuzatuv", no)
     couriers = rows("SELECT id FROM couriers")
@@ -1023,16 +1033,22 @@ async def new_order(request, user_id, body):
         if lat is None:
             raise ValueError("Xaritadan yetkazish nuqtasini belgilang")
         km, fee = delivery_cost(lat, lon)  # narx doim serverda hisoblanadi
-    pay = "card"  # faqat karta o'tkazmasi: ma'lumot botga yuboriladi
-    if not CARD_NUMBER:
+    pay = "cash" if body.get("pay") == "cash" else "card"  # mijoz tanlaydi: naqd yoki karta
+    if pay == "card" and not CARD_NUMBER:
         raise ValueError("Karta ma'lumoti sozlanmagan (.env: CARD_NUMBER)")
     comment = str(body.get("comment") or "")[:300]
     no = run("INSERT INTO zakaz (user_id, items, total, type, comment, lat, lon, created, address, fee, pay) "
              "VALUES (?,?,?,?,?,?,?,?,?,?,?)", user_id, json.dumps(lines), items_total + fee, kind, comment,
              lat, lon, int(time.time()), address, fee, pay).lastrowid
     bot = request.app["bot"]
-    await notify(bot, user_id, f"💳 Buyurtma #{no} yaratildi. To'lovni ilovaning o'zida bajaring: karta, summa va chek yuklash shu yerda.",
-                 "💳 To'lash", no)
+    if pay == "card":
+        await notify(bot, user_id, f"💳 Buyurtma #{no} yaratildi. To'lovni ilovaning o'zida bajaring: karta, summa va chek yuklash shu yerda.",
+                     "💳 To'lash", no)
+    else:
+        await notify(bot, user_id, f"💵 Buyurtma #{no} qabul qilindi (naqd to'lov). Admin tasdiqlashini kuting.",
+                     "🛵 Kuzatuv", no)
+        await notify_admins(bot, f"🆕 Yangi buyurtma #{no} (💵 naqd)\n💰 {fmt_sum(items_total + fee)} so'm\n"
+                            f"👤 {user['name']} · {user['phone']}", "📦 Buyurtmalar", no)
     return {"no": no, "fee": fee}
 
 
@@ -1107,7 +1123,7 @@ async def cancel_pay(request, user_id, body):
 @api()
 async def my_orders(request, user_id, body):
     """Mijozning o'z buyurtmalari tarixi (profil → Buyurtmalar tarixi)."""
-    result = rows("SELECT no, items, total, type, done, taken, approved, paid, created FROM zakaz "
+    result = rows("SELECT no, items, total, type, done, taken, approved, paid, pay, created FROM zakaz "
                   "WHERE user_id = ? AND (COALESCE(pay, 'cash') = 'cash' OR paid = 1 OR receipt IS NOT NULL) "
                   "ORDER BY no DESC LIMIT 30", user_id)
     for order in result:
@@ -1145,7 +1161,7 @@ async def track(request, user_id, body):
                            "lat": c["lat"], "lon": c["lon"], "age": now - c["seen"] if c["seen"] else None}
         result.append({"no": o["no"], "items": o["items"], "total": o["total"], "type": o["type"],
                        "sent": o["sent"], "taken": o["taken"], "lat": o["lat"], "lon": o["lon"],
-                       "address": o["address"], "courier": courier})
+                       "address": o["address"], "arrived": o["arrived"] or 0, "courier": courier})
     return {"orders": result}
 
 
@@ -1199,7 +1215,7 @@ async def take(request, user_id, body):
     if not me_row or not me_row["vehicle"] or phone == "-":
         raise ValueError("Avval 👤 Profil bo'limida ism, telefon va transportni (mashina yoki skuter) kiriting")
     before = one("SELECT courier, user_id FROM zakaz WHERE no = ? AND done = 0", no)
-    if not before or not run("UPDATE zakaz SET courier = ?, taken = 1, taken_at = ? WHERE no = ? AND done = 0 AND taken = 0 "
+    if not before or not run("UPDATE zakaz SET courier = ?, taken = 1, taken_at = ?, arrived = 0 WHERE no = ? AND done = 0 AND taken = 0 "
                              "AND sent = 1 AND approved = 1 AND (courier IS NULL OR courier = ?)",
                              user_id, int(time.time()), no, user_id).rowcount:
         raise ValueError("Bu buyurtmani boshqa kuryer olgan")
@@ -1216,11 +1232,38 @@ async def take(request, user_id, body):
     return {}
 
 
+async def notify_arrived(bot, no, courier_id):
+    """Mijozga «kuryer yetib keldi» xabarini bir marta yuboradi. Yuborilgan bo'lsa True."""
+    o = one("SELECT user_id FROM zakaz WHERE no = ? AND courier = ? AND taken = 1 AND done = 0 AND arrived = 0",
+            no, courier_id)
+    if not o:
+        return False
+    run("UPDATE zakaz SET arrived = 1 WHERE no = ?", no)
+    c = one("SELECT name, vehicle FROM couriers WHERE id = ?", courier_id)
+    await notify(bot, o["user_id"],
+                 f"🛵 Kuryer yetib keldi! (#{no})\n👤 {c['name']}\n📞 {courier_phone(courier_id)}\n"
+                 f"{VEHICLES.get(c['vehicle'], '')}\n\nIltimos, chiqib buyurtmangizni qabul qiling 🙏",
+                 "📍 Kuryerni ko'rish", no)
+    return True
+
+
 @api("courier")
 async def pos(request, user_id, body):
     now = int(time.time())
-    run("UPDATE couriers SET lat = ?, lon = ?, live = 1, seen = ?, ping = ? WHERE id = ?",
-        float(body["lat"]), float(body["lon"]), now, now, user_id)
+    lat, lon = float(body["lat"]), float(body["lon"])
+    run("UPDATE couriers SET lat = ?, lon = ?, live = 1, seen = ?, ping = ? WHERE id = ?", lat, lon, now, now, user_id)
+    for o in rows("SELECT no, lat, lon FROM zakaz WHERE courier = ? AND taken = 1 AND done = 0 "
+                  "AND arrived = 0 AND lat IS NOT NULL", user_id):
+        if meters(lat, lon, o["lat"], o["lon"]) <= NEAR_M:
+            await notify_arrived(request.app["bot"], o["no"], user_id)
+    return {}
+
+
+@api("courier")
+async def arrive(request, user_id, body):
+    """Kuryer qo'lda «Yetib keldim» bosadi (GPS aniq bo'lmasa)."""
+    if not await notify_arrived(request.app["bot"], int(body["no"]), user_id):
+        raise ValueError("Mijozga allaqachon xabar berilgan yoki buyurtma sizda emas")
     return {}
 
 
@@ -1248,7 +1291,8 @@ async def assign(request, user_id, body):
         targets = [{"id": courier["id"], "name": courier["name"]}]
         new_courier = courier["id"]
         text = courier_text(order) + "\n\n👇 Buyurtma aynan sizga biriktirildi."
-    run("UPDATE zakaz SET sent = 1, approved = 1, taken = 0, taken_at = NULL, courier = ? WHERE no = ?", new_courier, order["no"])
+    run("UPDATE zakaz SET sent = 1, approved = 1, taken = 0, taken_at = NULL, arrived = 0, courier = ? WHERE no = ?",
+        new_courier, order["no"])
     if order["courier"] and order["courier"] not in [t["id"] for t in targets]:
         await notify(bot, order["courier"], f"❌ Buyurtma #{order['no']} sizdan olindi, boshqa kuryerga berildi.", None)
     failed = []
@@ -1454,7 +1498,7 @@ def make_app(bot):
     for path, handler in (("order", new_order), ("take", take), ("done", done), ("item", save_item),
                           ("delete", delete_item), ("staff", staff), ("assign", assign), ("pos", pos),
                           ("profile", profile), ("approve", approve), ("reject", reject), ("contact", share_contact),
-                          ("receipt", send_receipt), ("cancelpay", cancel_pay)):
+                          ("receipt", send_receipt), ("cancelpay", cancel_pay), ("arrive", arrive)):
         app.router.add_post(f"/api/{path}", handler)
     return app
 
